@@ -171,8 +171,8 @@ function domForm(d){
     <label class="f"><span>Nom du domaine *</span><input name="nom" required maxlength="120" value="${esc(d?.nom)}" autocomplete="off"></label>
     <label class="f"><span>Région viticole *</span><select name="region"><option value="">Choisir…</option>${regs.map(x=>`<option${x===r?" selected":""}>${esc(x)}</option>`).join("")}<option value="__autre">Autre région…</option></select></label>
     <label class="f" id="autreBox" hidden><span>Nom de la région</span><input name="autre" maxlength="60" autocomplete="off"></label>
-    <label class="f"><span>Sous-région</span><input name="sous" maxlength="80" value="${esc(d?.sousRegion)}" autocomplete="off" list="sousList" placeholder="Ex. : Rhône septentrional, Côte de Nuits, Médoc…"></label>
-    <datalist id="sousList">${[...new Set(st.dom.map(x=>x.sousRegion).filter(Boolean))].sort(coll).map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+    <label class="f"><span>Sous-région</span><input name="sous" maxlength="80" value="${esc(d?.sousRegion)}" autocomplete="off" placeholder="Ex. : Rhône septentrional, Côte de Nuits, Médoc…"></label>
+    <div class="sugs" id="sousSug" hidden></div>
     <div class="f"><span class="lbl" id="rvfL">Note RVF *</span><div class="seg" role="group" aria-labelledby="rvfL" data-seg="rvf">${["?","0","1","2","3","4"].map(v=>`<button type="button" data-v="${v}" aria-pressed="${d&&String(d.rvf)===v}">${v==="?"?"?":v+'<svg viewBox="0 0 24 24" aria-hidden="true">'+STAR+"</svg>"}</button>`).join("")}</div></div>
     <div class="f"><span class="lbl" id="degL">Dégusté ?</span><div class="seg" role="group" aria-labelledby="degL" data-seg="deg"><button type="button" data-v="1" aria-pressed="${!!d?.deguste}">Oui</button><button type="button" data-v="0" aria-pressed="${!d?.deguste}">Non</button></div></div>
     <label class="f"><span>Adresse</span><textarea name="adresse" rows="2" maxlength="300">${esc(d?.adresse)}</textarea></label>
@@ -181,7 +181,18 @@ function domForm(d){
     <div class="foot"><button type="button" class="btn ghost" data-act="${d?"back":"close"}">Annuler</button><button class="btn" type="submit">Enregistrer</button></div>
   </form>`);
   const f=$("#fDom");
-  f.region.onchange=()=>{$("#autreBox").hidden=f.region.value!=="__autre";if(f.region.value==="__autre")f.autre.focus()};
+  /* Suggestions de sous-régions déjà saisies pour la région choisie (boutons, fiables sur iPhone et Android). */
+  const sugs=()=>{
+    const reg=f.region.value==="__autre"?f.autre.value.trim():f.region.value,seen=new Map();
+    st.dom.filter(x=>x.id!==d?.id&&x.region===reg&&String(x.sousRegion||"").trim()).forEach(x=>{const v=x.sousRegion.trim(),k=v.toLocaleLowerCase("fr");if(!seen.has(k))seen.set(k,v)});
+    const list=[...seen.values()].sort(coll),box=$("#sousSug");
+    box.hidden=!list.length;
+    box.innerHTML=list.length?'<span class="sugl">Déjà utilisées :</span>'+list.map(v=>`<button type="button" class="sug" data-s="${esc(v)}">${esc(v)}</button>`).join(""):"";
+  };
+  $("#sousSug").addEventListener("click",e=>{const b=e.target.closest(".sug");if(b){f.sous.value=b.dataset.s;f.sous.focus()}});
+  f.autre.addEventListener("input",sugs);
+  sugs();
+  f.region.onchange=()=>{$("#autreBox").hidden=f.region.value!=="__autre";if(f.region.value==="__autre")f.autre.focus();sugs()};
   f.onsubmit=async e=>{
     e.preventDefault();const err=$("#fErr");
     const nom=f.nom.value.trim(),region=f.region.value==="__autre"?f.autre.value.trim():f.region.value;
