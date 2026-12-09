@@ -1,6 +1,6 @@
 {
-const REGIONS=["Alsace","Beaujolais","Bordeaux","Bourgogne","Champagne","Corse","Jura","Languedoc-Roussillon","Provence","Savoie","Vallée de la Loire","Vallée du Rhône méridionale","Vallée du Rhône septentrionale"];
-const RCOL={"Alsace":"#e7efb8","Beaujolais":"#e3d4f2","Bordeaux":"#efc3cf","Bourgogne":"#f6d2dc","Champagne":"#f6e7b3","Corse":"#c9ecdf","Jura":"#f1e2b8","Languedoc-Roussillon":"#f8d6bf","Provence":"#dcd3f3","Savoie":"#cfe3f4","Vallée de la Loire":"#d3e9cf","Vallée du Rhône":"#f6cdb8","Vallée du Rhône septentrionale":"#f6cdb8","Vallée du Rhône méridionale":"#f4b9b2"};
+const REGIONS=["Alsace","Beaujolais","Bordeaux","Bourgogne","Champagne","Corse","Jura","Languedoc-Roussillon","Provence","Savoie","Vallée de la Loire","Vallée du Rhône"];
+const RCOL={"Alsace":"#e7efb8","Beaujolais":"#e3d4f2","Bordeaux":"#efc3cf","Bourgogne":"#f6d2dc","Champagne":"#f6e7b3","Corse":"#c9ecdf","Jura":"#f1e2b8","Languedoc-Roussillon":"#f8d6bf","Provence":"#dcd3f3","Savoie":"#cfe3f4","Vallée de la Loire":"#d3e9cf","Vallée du Rhône":"#f6cdb8"};
 const EXTRA=["#f3d3e6","#d5eef0","#ece0c9","#d8dcf3","#e2f0d0","#f5dccf"];
 const VIEWS={accueil:"Mon Dico du Vin",domaines:"Mes domaines",cepages:"Les cépages",millesimes:"Les millésimes",degustation:"La dégustation"};
 const STAR='<path d="M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z"/>';
@@ -58,9 +58,25 @@ async function del(c,id){
   const key=c==="domaines"?"dom":"vis";
   commit(key,st[key].filter(x=>x.id!==id));
 }
+/* Migrations : ne jamais perdre une donnée déjà enregistrée.
+   - 9 déc. 2026 : les régions « Vallée du Rhône septentrionale / méridionale », proposées
+     quelques heures, redeviennent « Vallée du Rhône » + sous-région « Rhône septentrional / méridional ».
+   - ajout du champ texte libre sousRegion (vide par défaut). */
+const OLD_RHONE={"Vallée du Rhône septentrionale":"Rhône septentrional","Vallée du Rhône méridionale":"Rhône méridional"};
+function migrate(dom){
+  let changed=false;
+  for(const d of dom){
+    if(OLD_RHONE[d.region]){if(!d.sousRegion)d.sousRegion=OLD_RHONE[d.region];d.region="Vallée du Rhône";changed=true}
+    if(typeof d.sousRegion!=="string"){d.sousRegion="";changed=true}
+  }
+  return changed;
+}
 async function boot(){
   const r=store.read();
-  if(r.ok){st.dom=r.dom;st.vis=r.vis}
+  if(r.ok){
+    st.dom=r.dom;st.vis=r.vis;
+    if(migrate(st.dom))store.write(st.dom,st.vis);
+  }
   else{store.locked=true;banner(r.why==="acces"?"Le stockage de cet appareil est inaccessible : rien ne pourra être enregistré.":"Les données enregistrées sont illisibles. Par sécurité, l’appli ne modifiera rien tant que le problème n’est pas réglé.")}
   st.ready=true;render();
   try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
@@ -92,7 +108,7 @@ function render(){
 
   if(openId&&mode==="detail"&&scrim.classList.contains("on"))detail(openId,true);
   const q=st.q.trim().toLowerCase();
-  const list=st.dom.filter(d=>!q||d.nom.toLowerCase().includes(q)||String(d.region).toLowerCase().includes(q));
+  const list=st.dom.filter(d=>!q||d.nom.toLowerCase().includes(q)||String(d.region).toLowerCase().includes(q)||String(d.sousRegion||"").toLowerCase().includes(q));
   const box=$("#domList");
   if(!st.ready){box.innerHTML='<div class="empty"><p>Chargement…</p></div>';return}
   if(!n){box.innerHTML=`<div class="empty"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--wine-soft)"/><path d="M14 46V31l18-12 18 12v15z" fill="var(--card)"/><path d="M14 31l18-12 18 12" fill="none" stroke="var(--wine)" stroke-width="2.6" stroke-linejoin="round"/><rect x="28" y="36" width="8" height="10" rx="1.5" fill="var(--wine)"/></svg><p>Aucun domaine pour l'instant.</p><button class="btn" data-act="newdom">Ajouter mon premier domaine</button></div>`;return}
@@ -124,6 +140,7 @@ function detail(id,refresh){
   const html=head(esc(d.nom))+
   `<dl class="kv" style="margin-top:0">
     <div><dt>Région</dt><dd><span class="chip" style="background:${rcol(d.region)}"><span class="dot" style="background:${rcol(d.region)};box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)"></span>${esc(d.region||"—")}</span></dd></div>
+    <div><dt>Sous-région</dt><dd>${d.sousRegion?esc(d.sousRegion):'<span style="color:var(--mute)">—</span>'}</dd></div>
     <div><dt>Note RVF</dt><dd>${stars(d.rvf)} <span style="color:var(--mute);font-size:14px">${d.rvf==="?"?"Absent du guide":esc(d.rvf)+" étoile"+(+d.rvf>1?"s":"")}</span></dd></div>
     <div><dt>Dégusté</dt><dd>${d.deguste?"Oui":"Non"}</dd></div>
     <div><dt>Visites</dt><dd>${esc(visState)}${pre.length?`<br><span style="color:var(--mute);font-size:14px">${pre.length} visite${pre.length>1?"s":""} prévue${pre.length>1?"s":""}</span>`:""}</dd></div>
@@ -146,6 +163,8 @@ function domForm(d){
     <label class="f"><span>Nom du domaine *</span><input name="nom" required maxlength="120" value="${esc(d?.nom)}" autocomplete="off"></label>
     <label class="f"><span>Région viticole *</span><select name="region"><option value="">Choisir…</option>${regs.map(x=>`<option${x===r?" selected":""}>${esc(x)}</option>`).join("")}<option value="__autre">Autre région…</option></select></label>
     <label class="f" id="autreBox" hidden><span>Nom de la région</span><input name="autre" maxlength="60" autocomplete="off"></label>
+    <label class="f"><span>Sous-région</span><input name="sous" maxlength="80" value="${esc(d?.sousRegion)}" autocomplete="off" list="sousList" placeholder="Ex. : Rhône septentrional, Côte de Nuits, Médoc…"></label>
+    <datalist id="sousList">${[...new Set(st.dom.map(x=>x.sousRegion).filter(Boolean))].sort(coll).map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
     <div class="f"><span class="lbl" id="rvfL">Note RVF *</span><div class="seg" role="group" aria-labelledby="rvfL" data-seg="rvf">${["?","0","1","2","3","4"].map(v=>`<button type="button" data-v="${v}" aria-pressed="${d&&String(d.rvf)===v}">${v==="?"?"?":v+'<svg viewBox="0 0 24 24" aria-hidden="true">'+STAR+"</svg>"}</button>`).join("")}</div></div>
     <div class="f"><span class="lbl" id="degL">Dégusté ?</span><div class="seg" role="group" aria-labelledby="degL" data-seg="deg"><button type="button" data-v="1" aria-pressed="${!!d?.deguste}">Oui</button><button type="button" data-v="0" aria-pressed="${!d?.deguste}">Non</button></div></div>
     <label class="f"><span>Adresse</span><textarea name="adresse" rows="2" maxlength="300">${esc(d?.adresse)}</textarea></label>
@@ -165,7 +184,7 @@ function domForm(d){
     if(rvf==null){err.textContent="Choisis la note RVF (ou « ? » si le domaine n'est pas dans le guide).";return}
     if(st.dom.some(x=>x.id!==d?.id&&x.nom.trim().toLowerCase()===nom.toLowerCase())){err.textContent="Un domaine porte déjà ce nom.";return}
     const now=new Date().toISOString();
-    const obj={id:d?.id||uid(),nom,region,rvf,deguste:deg,adresse:f.adresse.value.trim(),commentaires:f.commentaires.value.trim(),createdAt:d?.createdAt||now,updatedAt:now};
+    const obj={id:d?.id||uid(),nom,region,sousRegion:f.sous.value.trim(),rvf,deguste:deg,adresse:f.adresse.value.trim(),commentaires:f.commentaires.value.trim(),createdAt:d?.createdAt||now,updatedAt:now};
     f.querySelector("[type=submit]").disabled=true;
     try{await put("domaines",obj);toast(d?"Domaine modifié":"Domaine ajouté");detail(obj.id,true);if(!scrim.classList.contains("on"))detail(obj.id)}
     catch(x){err.textContent="L'enregistrement a échoué. Réessaie.";f.querySelector("[type=submit]").disabled=false}
