@@ -1,0 +1,15 @@
+{
+  "name": "Mon Dico du Vin",
+  "short_name": "Dico du Vin",
+  "description": "Carnet de vin personnel : domaines, visites, et bientôt cépages, millésimes et dégustation.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbf6f8",
+  "theme_color": "#fbf6f8",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
