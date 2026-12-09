@@ -114,7 +114,15 @@ function render(){
   if(!n){box.innerHTML=`<div class="empty"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--wine-soft)"/><path d="M14 46V31l18-12 18 12v15z" fill="var(--card)"/><path d="M14 31l18-12 18 12" fill="none" stroke="var(--wine)" stroke-width="2.6" stroke-linejoin="round"/><rect x="28" y="36" width="8" height="10" rx="1.5" fill="var(--wine)"/></svg><p>Aucun domaine pour l'instant.</p><button class="btn" data-act="newdom">Ajouter mon premier domaine</button></div>`;return}
   if(!list.length){box.innerHTML=`<div class="empty"><p>Aucun domaine ne correspond à « ${esc(st.q)} ».</p></div>`;return}
   const groups={};list.forEach(d=>(groups[d.region||"Sans région"]??=[]).push(d));
-  box.innerHTML=Object.keys(groups).sort(coll).map(r=>{const g=groups[r].sort((a,b)=>coll(a.nom,b.nom));return`<div class="block"><h2><span class="dot" style="background:${rcol(r)}"></span>${esc(r)}<span class="n">${g.length}</span></h2><div class="list">${g.map(d=>`<button class="row" data-dom="${esc(d.id)}"><span class="nm">${esc(d.nom)}</span>${stars(d.rvf)}${CHEV}</button>`).join("")}</div></div>`}).join("");
+  /* Tri : région, puis sous-région (domaines sans sous-région en dernier), puis nom.
+     Un intertitre discret par sous-région, seulement si la région en contient au moins une. */
+  const sr=d=>String(d.sousRegion||"").trim();
+  const row=d=>`<button class="row" data-dom="${esc(d.id)}"><span class="nm">${esc(d.nom)}</span>${stars(d.rvf)}${CHEV}</button>`;
+  box.innerHTML=Object.keys(groups).sort(coll).map(r=>{
+    const g=groups[r].sort((a,b)=>{const x=sr(a),y=sr(b);if(x&&!y)return -1;if(y&&!x)return 1;return coll(x,y)||coll(a.nom,b.nom)});
+    const withSub=g.some(sr);let cur=null,body="";
+    for(const d of g){if(withSub&&(cur===null||coll(sr(d),cur)!==0)){cur=sr(d);body+=`<div class="subh">${esc(cur||"Sans sous-région")}</div>`}body+=row(d)}
+    return`<div class="block"><h2><span class="dot" style="background:${rcol(r)}"></span>${esc(r)}<span class="n">${g.length}</span></h2><div class="list">${body}</div></div>`}).join("");
 }
 
 /* ---------- panneau ---------- */
