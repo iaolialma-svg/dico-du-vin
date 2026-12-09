@@ -264,5 +264,12 @@ render();
 boot();
 
 /* ---------- hors connexion ---------- */
-if("serviceWorker" in navigator)window.addEventListener("load",()=>{navigator.serviceWorker.register("./sw.js").catch(()=>{})});
+if("serviceWorker" in navigator){
+  // Quand une nouvelle version vient d'être installée, on recharge une fois pour l'afficher.
+  const hadController=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadController&&!reloaded){reloaded=true;location.reload()}});
+  window.addEventListener("load",()=>{navigator.serviceWorker.register("./sw.js").then(r=>r.update()).catch(()=>{})});
+}
+/* Numéro de version affiché sur l'accueil (nom du cache hors connexion), pour savoir quelle version tourne. */
+if(window.caches)caches.keys().then(k=>{const v=k.filter(x=>x.startsWith("dico-")).sort().pop();if(v)$("#ver").textContent="Version "+v.replace("dico-","")}).catch(()=>{});
 }

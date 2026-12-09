@@ -1,7 +1,7 @@
 /* Service worker : met l'appli en cache pour qu'elle marche hors connexion.
    À CHAQUE MISE EN LIGNE, augmente le numéro de CACHE (dico-v2, dico-v3…),
    sinon l'iPhone continue d'afficher l'ancienne version. */
-const CACHE = "dico-v4";
+const CACHE = "dico-v5";
 const FILES = [
   "./",
   "./index.html",
@@ -14,7 +14,11 @@ const FILES = [
 ];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: "reload" contourne le cache HTTP du navigateur (GitHub Pages le garde 10 min) :
+  // sans ça, la nouvelle version du cache pouvait contenir les anciens fichiers.
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
