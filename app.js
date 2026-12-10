@@ -279,7 +279,11 @@ if("serviceWorker" in navigator){
   // Quand une nouvelle version vient d'être installée, on recharge une fois pour l'afficher.
   const hadController=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadController&&!reloaded){reloaded=true;location.reload()}});
-  window.addEventListener("load",()=>{navigator.serviceWorker.register("./sw.js").then(r=>r.update()).catch(()=>{})});
+  window.addEventListener("load",()=>{navigator.serviceWorker.register("./sw.js").then(r=>{
+    r.update();
+    // Sur téléphone, on revient souvent dans l'appli sans la relancer : on vérifie aussi à ce moment-là.
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")r.update().catch(()=>{})});
+  }).catch(()=>{})});
 }
 /* Numéro de version affiché sur l'accueil (nom du cache hors connexion), pour savoir quelle version tourne. */
 if(window.caches)caches.keys().then(k=>{const v=k.filter(x=>x.startsWith("dico-")).sort().pop();if(v)$("#ver").textContent="Version "+v.replace("dico-","")}).catch(()=>{});
