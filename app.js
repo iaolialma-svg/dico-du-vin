@@ -8,7 +8,7 @@ const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9
 const XI='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const LSK="dicoVin.v1";
 
-const st={dom:[],vis:[],ready:false,q:""};
+const st={dom:[],vis:[],cave:{vins:[],sorties:[],lieux:[]},ready:false,q:""};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>{try{return crypto.randomUUID()}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}};
@@ -24,24 +24,29 @@ const banner=m=>{$("#banner").textContent=m||""};
 
 /* ---------- stockage local (remplace claude.use("db") de la v1) ----------
    Tout reste sur l'appareil, dans localStorage sous la clé LSK.
-   Format enregistré : { schema:1, domaines:[...], visites:[...] }
+   Format enregistré : { schema:1, domaines:[...], visites:[...], cave:{vins,sorties,lieux} }
+   (cave ajoutée le 17 déc. 2026 ; les autres clés déjà présentes sont conservées telles quelles.)
    On sait aussi relire l'ancien format de secours de la v1 : { dom:[...], vis:[...] }. */
 const store={
   locked:false, // true si les données existantes sont illisibles : on n'écrase jamais
   read(){
     let raw=null;
     try{raw=localStorage.getItem(LSK)}catch(e){return{ok:false,why:"acces"}}
-    if(raw==null)return{ok:true,dom:[],vis:[]};
+    if(raw==null)return{ok:true,dom:[],vis:[],cave:{vins:[],sorties:[],lieux:[]}};
     try{
       const j=JSON.parse(raw);
       const dom=Array.isArray(j.domaines)?j.domaines:Array.isArray(j.dom)?j.dom:[];
       const vis=Array.isArray(j.visites)?j.visites:Array.isArray(j.vis)?j.vis:[];
-      return{ok:true,dom,vis};
+      const c=j.cave&&typeof j.cave==="object"?j.cave:{},arr=x=>Array.isArray(x)?x:[];
+      if(j&&typeof j==="object"&&!Array.isArray(j))this.raw=j;
+      return{ok:true,dom,vis,cave:{vins:arr(c.vins),sorties:arr(c.sorties),lieux:arr(c.lieux)}};
     }catch(e){return{ok:false,why:"illisible"}}
   },
-  write(dom,vis){
+  raw:null, // contenu lu au démarrage : ses autres clés sont recopiées à chaque enregistrement
+  write(dom,vis,cave){
     if(this.locked)return false;
-    try{localStorage.setItem(LSK,JSON.stringify({schema:1,domaines:dom,visites:vis}));return true}catch(e){return false}
+    const o={...(this.raw||{}),schema:1,domaines:dom,visites:vis,cave:cave||st.cave};delete o.dom;delete o.vis;
+    try{localStorage.setItem(LSK,JSON.stringify(o));this.raw=o;return true}catch(e){return false}
   }
 };
 function commit(key,next){
@@ -74,7 +79,7 @@ function migrate(dom){
 async function boot(){
   const r=store.read();
   if(r.ok){
-    st.dom=r.dom;st.vis=r.vis;
+    st.dom=r.dom;st.vis=r.vis;st.cave=r.cave;
     if(migrate(st.dom))store.write(st.dom,st.vis);
   }
   else{store.locked=true;banner(r.why==="acces"?"Le stockage de cet appareil est inaccessible : rien ne pourra être enregistré.":"Les données enregistrées sont illisibles. Par sécurité, l’appli ne modifiera rien tant que le problème n’est pas réglé.")}
@@ -88,6 +93,7 @@ function go(v,push=true){
   document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
   document.querySelectorAll(".nav button").forEach(b=>{if(b.dataset.go===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   $("#title").textContent=VIEWS[v];
+  if(v==="cave"&&kst.view!=="home")caveView("home");
   if(push&&location.hash!=="#"+v)history.replaceState(null,"","#"+v);
   window.scrollTo(0,0);
 }
@@ -96,6 +102,7 @@ window.addEventListener("hashchange",()=>go(location.hash.slice(1),false));
 
 /* ---------- rendu ---------- */
 function render(){
+  renderCave();
   const n=st.dom.length,planned=st.vis.filter(v=>v.statut==="prevue").sort((a,b)=>a.date.localeCompare(b.date));
   $("#tileCount").textContent=st.ready?(n?n+" domaine"+(n>1?"s":""):"Aucun domaine"):"…";
   $("#hello").textContent=!st.ready?"Chargement de ton carnet…":n?`${n} domaine${n>1?"s":""} · ${planned.length} visite${planned.length>1?"s":""} prévue${planned.length>1?"s":""}`:"Ton carnet est vide : commence par ajouter un domaine.";
@@ -266,7 +273,7 @@ $("#addDom").onclick=()=>domForm(null);
 $("#addVis").onclick=()=>visForm(null,null);
 $("#q").oninput=e=>{st.q=e.target.value;render()};
 $("#copyJson").onclick=async()=>{
-  const data=JSON.stringify({exporte:new Date().toISOString(),domaines:st.dom,visites:st.vis},null,2);
+  const data=JSON.stringify({exporte:new Date().toISOString(),domaines:st.dom,visites:st.vis,cave:st.cave},null,2);
   try{await navigator.clipboard.writeText(data);toast("Données copiées : colle-les dans une note ou un mail")}catch(x){toast("Copie refusée par le navigateur")}
 };
 
@@ -328,6 +335,404 @@ $("#csort").onclick=e=>{const b=e.target.closest("button");if(!b)return;cst.sort
 $("#cinfo").onclick=cepInfo;
 $("#cepList").addEventListener("click",e=>{const r=e.target.closest("[data-cep]");if(r)cepDetail(r.dataset.cep)});
 renderCep();
+
+/* ---------- onglet Ma cave (cahier des charges du 17 déc. 2026) ----------
+   Un « vin » = une référence achetée en N bouteilles (quantite). Une « sortie » = des bouteilles bues
+   ou sorties à une date. Bouteilles en cave = quantite − sorties. Un vin sans bouteille restante
+   disparaît de la liste mais reste dans « Vins consommés ». Les lieux de stockage sont une liste libre. */
+const COUL=[["rouge","Rouge"],["blanc","Blanc"],["rose","Rosé"],["effervescent","Effervescent"]];
+const GAM=[["accessible","Accessible"],["intermediaire","Intermédiaire"],["premium","Premium"]];
+const ACH=[["internet","Internet"],["caviste","Caviste"],["domaine","Domaine"],["salon","Salon"]];
+const CCOL={rouge:"#a8455f",blanc:"#e3cf7a",rose:"#f0a8b8",effervescent:"#d6c16a"};
+const lab=(L,k)=>(L.find(x=>x[0]===k)||[0,""])[1];
+const kst={q:"",sort:"region",filt:null,per:"1a",view:"home"};
+const KC=()=>st.cave;
+const sortiesOf=id=>KC().sorties.filter(s=>s.vinId===id);
+const sortis=v=>sortiesOf(v.id).reduce((a,s)=>a+(+s.qte||0),0);
+const reste=v=>Math.max(0,(+v.quantite||0)-sortis(v));
+const enCave=()=>KC().vins.filter(v=>reste(v)>0);
+const vinById=id=>KC().vins.find(v=>v.id===id);
+const lieuNom=id=>(KC().lieux.find(l=>l.id===id)||{}).nom||"";
+const entreeDate=v=>v.dateAchat||String(v.createdAt||"").slice(0,10)||today();
+const milTxt=v=>v.millesime==="NM"?"Non millésimé":v.millesime?String(v.millesime):"";
+const vTitle=v=>[v.millesime&&v.millesime!=="NM"?v.millesime:"",v.domaine].filter(Boolean).join(" · ");
+const feur=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+const pl=(n,w,p)=>n+" "+(n>1?(p||w+"s"):w);
+const numIn=s=>{const t=String(s??"").replace(",",".").replace(/[\s%€]/g,"");if(!t)return null;const x=Number(t);return isFinite(x)?x:NaN};
+const apoTxt=v=>v.apogeeDe&&v.apogeeA?(v.apogeeDe===v.apogeeA?String(v.apogeeDe):v.apogeeDe+" – "+v.apogeeA):v.apogeeDe?"À partir de "+v.apogeeDe:v.apogeeA?"Jusqu’à "+v.apogeeA:"";
+const bottle=(c,big)=>`<svg viewBox="0 0 24 56" aria-hidden="true"${big?' class="bt"':""}><path d="M9 2h6v12c0 4 5 6 5 12v26a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V26c0-6 5-8 5-12z" fill="${CCOL[c]||"var(--line)"}" stroke="rgba(0,0,0,.18)" stroke-width="1"/><rect x="6" y="32" width="12" height="11" rx="1.5" fill="var(--card)" opacity=".85"/></svg>`;
+function commitCave(next){if(!store.write(st.dom,st.vis,next))throw new Error("save");st.cave=next;render()}
+const withVins=f=>({...KC(),vins:f([...KC().vins])});
+
+function caveView(v){kst.view=v;$("#caveHome").hidden=v!=="home";$("#caveList").hidden=v!=="list";renderCave();window.scrollTo(0,0)}
+
+function renderCave(){
+  if(!$("#cvN"))return;
+  const vins=enCave(),n=vins.reduce((a,v)=>a+reste(v),0),nl=KC().lieux.length,nc=KC().sorties.reduce((a,s)=>a+(+s.qte||0),0);
+  $("#caveCount").textContent=st.ready?(n?pl(n,"bouteille"):"Aucune bouteille"):"…";
+  $("#cvN").textContent=n;$("#cvNl").textContent=n>1?"bouteilles en cave":"bouteille en cave";
+  $("#cvLieuxN").textContent=nl?pl(nl,"lieu","lieux"):"Aucun lieu pour l’instant";
+  $("#cvConsoN").textContent=nc?pl(nc,"bouteille")+" sortie"+(nc>1?"s":""):"Aucune bouteille sortie";
+  $("#cvOut").disabled=!n;
+  if(kst.view==="list")renderVinList();else renderStats();
+}
+
+/* ---------- liste des vins ---------- */
+const SORTS=[["region","Région"],["millesime","Millésime"],["couleur","Couleur"],["gamme","Gamme"],["lieu","Lieu de stockage"],["apogee","Apogée"],["prix","Prix d’achat"],["achat","Date d’achat"],["domaine","Château / Domaine (A → Z)"]];
+const GROUPED=["region","millesime","couleur","gamme","lieu"];
+function gKey(v,k){
+  if(k==="region")return v.region||"";
+  if(k==="millesime")return v.millesime?String(v.millesime):"";
+  if(k==="couleur")return v.couleur||"";
+  if(k==="gamme")return v.gamme||"";
+  if(k==="lieu")return v.lieuId||"";
+  return"";
+}
+function gLabel(k,val){
+  if(k==="region")return val||"Sans région";
+  if(k==="millesime")return val==="NM"?"Non millésimé":val||"Millésime non indiqué";
+  if(k==="couleur")return lab(COUL,val)||"Couleur non indiquée";
+  if(k==="gamme")return lab(GAM,val)||"Gamme non indiquée";
+  if(k==="lieu")return lieuNom(val)||"Sans lieu de stockage";
+  if(k==="cepage")return val;
+  return val;
+}
+function gOrder(k,a,b){
+  if(!a&&b)return 1;if(a&&!b)return -1;
+  if(k==="millesime"){if(a==="NM")return 1;if(b==="NM")return -1;return(+b)-(+a)}
+  if(k==="couleur")return COUL.findIndex(x=>x[0]===a)-COUL.findIndex(x=>x[0]===b);
+  if(k==="gamme")return GAM.findIndex(x=>x[0]===b)-GAM.findIndex(x=>x[0]===a);
+  if(k==="lieu")return coll(lieuNom(a),lieuNom(b));
+  return coll(a,b);
+}
+const byName=(a,b)=>coll(a.domaine||"",b.domaine||"")||coll(a.cuvee||"",b.cuvee||"")||String(b.millesime||"").localeCompare(String(a.millesime||""));
+function matchFilt(v){const f=kst.filt;if(!f)return true;if(f.k==="cepage")return(v.cepages||[]).some(c=>coll(c.nom,f.val)===0);return gKey(v,f.k)===f.val}
+function renderVinList(){
+  const sel=$("#ksort");
+  if(!sel.options.length)sel.innerHTML=SORTS.map(([k,t])=>`<option value="${k}">${t}</option>`).join("");
+  sel.value=kst.sort;
+  $("#kfilt").innerHTML=kst.filt?`<button class="fchip" id="kfx">${esc(kst.filt.t)} : ${esc(gLabel(kst.filt.k,kst.filt.val))} <span aria-hidden="true">✕</span><span class="sr">Retirer le filtre</span></button>`:"";
+  const q=norm(kst.q.trim());
+  const ok=v=>!q||norm([v.domaine,v.cuvee,v.appellation,v.region,v.pays,v.millesime,v.notes,lieuNom(v.lieuId),...(v.cepages||[]).map(c=>c.nom)].join(" ")).includes(q);
+  const all=enCave(),list=all.filter(v=>matchFilt(v)&&ok(v)),box=$("#vinList");
+  if(!all.length){box.innerHTML=`<div class="empty"><p>Aucune bouteille dans ta cave pour l’instant.</p><button class="btn" data-k="add">Ajouter mon premier vin</button></div>`;return}
+  if(!list.length){box.innerHTML=`<div class="empty"><p>Aucun vin ne correspond${kst.q?` à « ${esc(kst.q)} »`:""}.</p></div>`;return}
+  const k=kst.sort;
+  const extra=v=>k==="apogee"?(apoTxt(v)?"Apogée "+apoTxt(v):"Apogée non indiquée"):k==="prix"?(v.prix!=null?feur(v.prix)+" la bouteille":"Prix non indiqué"):k==="achat"?(v.dateAchat?"Acheté le "+fdate(v.dateAchat):"Date d’achat non indiquée"):"";
+  const row=v=>{const x=extra(v),sub=[v.cuvee,x].filter(Boolean).join(" · ");return`<button class="row" data-vin="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v)||"Vin sans nom")}${sub?`<span class="sub">${esc(sub)}</span>`:""}</span><span class="badge b-qte" aria-label="${pl(reste(v),"bouteille")}">×${reste(v)}</span>${CHEV}</button>`};
+  if(GROUPED.includes(k)){
+    const groups=new Map();list.forEach(v=>{const g=gKey(v,k);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(v)});
+    box.innerHTML=[...groups.keys()].sort((a,b)=>gOrder(k,a,b)).map(g=>{const l=groups.get(g).sort(byName),nb=l.reduce((a,v)=>a+reste(v),0);
+      const dot=k==="region"?`<span class="dot" style="background:${rcol(g||"Sans région")}"></span>`:k==="couleur"?`<span class="cdot ${esc(g)}"></span>`:"";
+      return`<div class="block"><h2>${dot}${esc(gLabel(k,g))}<span class="n">${pl(nb,"bouteille")}</span></h2><div class="list">${l.map(row).join("")}</div></div>`}).join("");
+  }else{
+    const s=[...list];
+    if(k==="apogee")s.sort((a,b)=>{const x=+a.apogeeA||+a.apogeeDe||1e9,y=+b.apogeeA||+b.apogeeDe||1e9;return x-y||byName(a,b)});
+    else if(k==="prix")s.sort((a,b)=>(b.prix??-1)-(a.prix??-1)||byName(a,b));
+    else if(k==="achat")s.sort((a,b)=>String(b.dateAchat||"").localeCompare(String(a.dateAchat||""))||byName(a,b));
+    else s.sort(byName);
+    box.innerHTML=`<div class="block"><h2>${esc(lab(SORTS,k))}<span class="n">${pl(s.reduce((a,v)=>a+reste(v),0),"bouteille")}</span></h2><div class="list">${s.map(row).join("")}</div></div>`;
+  }
+}
+$("#cvHero").onclick=()=>{kst.filt=null;caveView("list")};
+$("#cvBack").onclick=()=>caveView("home");
+$("#kq").oninput=e=>{kst.q=e.target.value;renderVinList()};
+$("#ksort").onchange=e=>{kst.sort=e.target.value;renderVinList()};
+$("#kfilt").addEventListener("click",e=>{if(e.target.closest("#kfx")){kst.filt=null;renderVinList()}});
+$("#v-cave").addEventListener("click",e=>{
+  const r=e.target.closest("[data-vin]");if(r){vinDetail(r.dataset.vin);return}
+  const f=e.target.closest("[data-filt]");if(f){const[k,val,t]=JSON.parse(f.dataset.filt);kst.filt={k,val,t};kst.q="";$("#kq").value="";caveView("list");return}
+  const p=e.target.closest("[data-per]");if(p){kst.per=p.dataset.per;renderStats();return}
+  const a=e.target.closest("[data-k=add]");if(a)vinForm(null);
+});
+$("#cvAdd").onclick=()=>vinForm(null);
+$("#cvOut").onclick=()=>pickOut();
+$("#cvLieux").onclick=()=>lieuxSheet();
+$("#cvConso").onclick=()=>consoSheet();
+
+/* ---------- fiche d'un vin ---------- */
+function vinDetail(id,refresh){
+  const v=vinById(id);if(!v){closeSheet();return}
+  openId=id;mode="vin";
+  const r=reste(v),so=sortiesOf(id).sort((a,b)=>b.date.localeCompare(a.date));
+  const dash='<span style="color:var(--mute)">—</span>';
+  const kv=(t,x)=>`<div><dt>${t}</dt><dd>${x||dash}</dd></div>`;
+  const ceps=(v.cepages||[]).map(c=>esc(c.nom)+(c.pct!=null?` <span style="color:var(--mute)">${String(c.pct).replace(".",",")} %</span>`:"")).join("<br>");
+  const html=head(esc(vTitle(v)||"Vin sans nom"))+
+  `<p class="chead">${v.couleur?`<span class="chip kc"><span class="cdot ${esc(v.couleur)}"></span>${esc(lab(COUL,v.couleur))}</span>`:""}<span class="chip kq">${r?pl(r,"bouteille")+" en cave":"Plus en cave"}</span></p>
+  <dl class="kv">
+    ${kv("Château / Domaine",esc(v.domaine))}${kv("Cuvée",esc(v.cuvee))}${kv("Millésime",esc(milTxt(v)))}
+    ${kv("Appellation",esc(v.appellation))}${kv("Région",v.region?`<span class="chip" style="background:${rcol(v.region)}">${esc(v.region)}</span>`:"")}${kv("Pays",esc(v.pays))}
+    ${kv("Degré d’alcool",v.degre!=null?esc(String(v.degre).replace(".",","))+" %":"")}${kv("Gamme",esc(lab(GAM,v.gamme)))}${kv("Apogée",esc(apoTxt(v)))}
+    ${kv("Cépages",ceps)}
+  </dl>
+  <dl class="kv">
+    ${kv("Bouteilles",`${r} en cave${(+v.quantite||0)!==r?` <span style="color:var(--mute)">sur ${v.quantite} achetée${v.quantite>1?"s":""}</span>`:""}`)}
+    ${kv("Lieu de stockage",esc(lieuNom(v.lieuId)))}
+    ${kv("Prix d’achat",v.prix!=null?feur(v.prix)+' <span style="color:var(--mute)">la bouteille</span>':"")}
+    ${kv("Date d’achat",esc(fdate(v.dateAchat)))}${kv("Lieu d’achat",esc(lab(ACH,v.lieuAchat)))}
+    ${kv("Mes notes",esc(v.notes))}
+  </dl>
+  ${so.length?`<h3 class="sec">Sorties</h3><div class="vis">${so.map(s=>`<div class="vi"><div class="hd"><span class="dt">${esc(fdate(s.date))}</span><span class="badge b-eff">${pl(+s.qte,"bouteille")}</span></div>${s.note?`<p>${esc(s.note)}</p>`:""}<div class="ops"><button class="btn danger sm" data-k="unout" data-s="${esc(s.id)}">Annuler cette sortie</button></div></div>`).join("")}</div>`:""}
+  ${r?'<button class="btn" style="width:100%;margin-bottom:10px" data-k="out">Sortir une bouteille</button>':""}
+  <div class="foot"><button class="btn ghost" data-k="edit">Modifier</button><button class="btn danger" data-k="del">Supprimer</button></div>`;
+  if(refresh&&scrim.classList.contains("on")){const y=sheet.scrollTop;sheet.innerHTML='<div class="grab"></div>'+html;sheet.scrollTop=y}else{openSheet(html);sheet.scrollTop=0}
+}
+
+/* ---------- formulaire Ajouter / Modifier un vin ---------- */
+function vinForm(v){
+  mode="vform";openId=v?v.id:null;
+  const y=new Date().getFullYear(),years=[];for(let i=y;i>=1980;i--)years.push(String(i));
+  if(v&&v.millesime&&v.millesime!=="NM"&&!years.includes(String(v.millesime)))years.push(String(v.millesime));
+  const regs=[...new Set([...REGIONS,...st.dom.map(x=>x.region),...KC().vins.map(x=>x.region)].filter(Boolean))].sort(coll);
+  const cepNames=[...new Set([...(typeof CEPAGES!=="undefined"?CEPAGES.map(c=>c.nom):[]),...KC().vins.flatMap(x=>(x.cepages||[]).map(c=>c.nom))].filter(Boolean))].sort(coll);
+  const lieux=[...KC().lieux].sort((a,b)=>coll(a.nom,b.nom));
+  const seg=(n,L,val,opt)=>`<div class="seg" role="group" aria-labelledby="${n}L" data-seg="${n}"${opt?" data-opt":""}>${L.map(([k,t])=>`<button type="button" data-v="${k}" aria-pressed="${val===k}">${t}</button>`).join("")}</div>`;
+  const cepRow=c=>`<div class="cr"><select class="cn" aria-label="Cépage"><option value="">Choisir…</option>${cepNames.map(x=>`<option${c&&c.nom===x?" selected":""}>${esc(x)}</option>`).join("")}<option value="__autre">Autre cépage…</option></select><input class="ca" hidden maxlength="60" placeholder="Nom du cépage" aria-label="Nom du cépage"><input class="cp" inputmode="decimal" maxlength="5" placeholder="%" aria-label="Pourcentage" value="${c&&c.pct!=null?esc(String(c.pct).replace(".",",")):""}"><button type="button" class="x" data-k="cdel" aria-label="Retirer ce cépage">${XI}</button></div>`;
+  const dec=x=>x!=null?String(x).replace(".",","):"";
+  openSheet(head(v?"Modifier le vin":"Ajouter un vin")+`
+  <form id="fVin" novalidate>
+    <div class="f"><span class="lbl" id="coulL">Couleur *</span>${seg("coul",COUL,v?.couleur)}</div>
+    <label class="f"><span>Château / Domaine *</span><input name="domaine" maxlength="120" value="${esc(v?.domaine)}" autocomplete="off"></label>
+    <label class="f"><span>Cuvée</span><input name="cuvee" maxlength="120" value="${esc(v?.cuvee)}" autocomplete="off"></label>
+    <label class="f"><span>Millésime</span><select name="mil"><option value="">Choisir…</option><option value="NM"${v?.millesime==="NM"?" selected":""}>Non millésimé</option>${years.map(x=>`<option${String(v?.millesime)===x?" selected":""}>${x}</option>`).join("")}</select></label>
+    <label class="f"><span>Appellation</span><input name="appellation" maxlength="120" value="${esc(v?.appellation)}" autocomplete="off" placeholder="Ex. : Saint-Joseph, Pauillac…"></label>
+    <label class="f"><span>Région</span><select name="region"><option value="">Choisir…</option>${regs.map(x=>`<option${x===v?.region?" selected":""}>${esc(x)}</option>`).join("")}<option value="__autre">Autre région…</option></select></label>
+    <label class="f" id="kAutre" hidden><span>Nom de la région</span><input name="autre" maxlength="60" autocomplete="off"></label>
+    <label class="f"><span>Pays</span><input name="pays" maxlength="60" value="${esc(v?v.pays:"France")}" autocomplete="off"></label>
+    <div class="f"><span class="lbl">Cépages</span><div id="cepRows">${(v?.cepages||[]).map(cepRow).join("")}</div><button type="button" class="btn ghost sm" data-k="cadd">+ Ajouter un cépage</button></div>
+    <div class="two"><label class="f"><span>Degré d’alcool (%)</span><input name="degre" inputmode="decimal" maxlength="5" value="${esc(dec(v?.degre))}" placeholder="13,5"></label>
+    <label class="f"><span>Nombre de bouteilles *</span><input name="qte" type="number" inputmode="numeric" min="1" max="9999" value="${esc(v?.quantite??1)}"></label></div>
+    <div class="f"><span class="lbl" id="gamL">Gamme</span>${seg("gam",GAM,v?.gamme,1)}</div>
+    <div class="f"><span class="lbl">Apogée (années)</span><div class="two"><input name="apoDe" inputmode="numeric" maxlength="4" placeholder="De (ex. 2028)" aria-label="Apogée à partir de" value="${esc(v?.apogeeDe)}"><input name="apoA" inputmode="numeric" maxlength="4" placeholder="À (ex. 2035)" aria-label="Apogée jusqu’à" value="${esc(v?.apogeeA)}"></div></div>
+    <label class="f"><span>Lieu de stockage</span><select name="lieu"><option value="">${lieux.length?"Non précisé":"Aucun lieu : ajoute-en dans « Mes lieux de stockage »"}</option>${lieux.map(l=>`<option value="${esc(l.id)}"${l.id===v?.lieuId?" selected":""}>${esc(l.nom)}</option>`).join("")}</select></label>
+    <div class="two"><label class="f"><span>Prix d’achat (€)</span><input name="prix" inputmode="decimal" maxlength="9" value="${esc(dec(v?.prix))}" placeholder="par bouteille"></label>
+    <label class="f"><span>Date d’achat</span><input type="date" name="dateAchat" value="${esc(v?v.dateAchat||"":today())}"></label></div>
+    <div class="f"><span class="lbl" id="achL">Lieu d’achat</span>${seg("ach",ACH,v?.lieuAchat,1)}</div>
+    <label class="f"><span>Mes notes</span><textarea name="notes" maxlength="4000">${esc(v?.notes)}</textarea></label>
+    <p class="err" id="fErr"></p>
+    <div class="foot"><button type="button" class="btn ghost" data-k="${v?"back":"close"}">Annuler</button><button class="btn" type="submit">Enregistrer</button></div>
+  </form>`);
+  const f=$("#fVin");
+  f.region.onchange=()=>{$("#kAutre").hidden=f.region.value!=="__autre";if(f.region.value==="__autre")f.autre.focus()};
+  const rows=$("#cepRows");
+  rows.addEventListener("change",e=>{const s=e.target.closest(".cn");if(s){const a=s.parentElement.querySelector(".ca");a.hidden=s.value!=="__autre";if(!a.hidden)a.focus()}});
+  f.querySelector("[data-k=cadd]").onclick=()=>{rows.insertAdjacentHTML("beforeend",cepRow(null));rows.lastElementChild.querySelector(".cn").focus()};
+  rows.addEventListener("click",e=>{const b=e.target.closest("[data-k=cdel]");if(b)b.parentElement.remove()});
+  f.onsubmit=async e=>{
+    e.preventDefault();const err=$("#fErr"),bad=(m,el)=>{err.textContent=m;el&&el.focus()};
+    const pick=n=>f.querySelector(`[data-seg=${n}] [aria-pressed=true]`)?.dataset.v||"";
+    const couleur=pick("coul"),domaine=f.domaine.value.trim(),qte=Number(f.qte.value);
+    const region=f.region.value==="__autre"?f.autre.value.trim():f.region.value;
+    const degre=numIn(f.degre.value),prix=numIn(f.prix.value);
+    const yr=s=>{const t=s.trim();if(!t)return"";return/^\d{4}$/.test(t)?+t:NaN};
+    const apoDe=yr(f.apoDe.value),apoA=yr(f.apoA.value);
+    if(!couleur)return bad("Choisis la couleur du vin.");
+    if(!domaine)return bad("Indique le château ou le domaine.",f.domaine);
+    if(!Number.isInteger(qte)||qte<1)return bad("Indique un nombre de bouteilles (1 ou plus).",f.qte);
+    if(v&&qte<sortis(v))return bad(`Ce vin a déjà ${pl(sortis(v),"bouteille")} sortie${sortis(v)>1?"s":""} : le nombre ne peut pas être plus petit.`,f.qte);
+    if(f.region.value==="__autre"&&!region)return bad("Écris le nom de la région, ou choisis-en une dans la liste.",f.autre);
+    if(Number.isNaN(degre)||degre!=null&&(degre<0||degre>100))return bad("Le degré d’alcool doit être un nombre entre 0 et 100 (ex. 13,5).",f.degre);
+    if(Number.isNaN(prix)||prix!=null&&prix<0)return bad("Le prix doit être un nombre (ex. 25 ou 25,50).",f.prix);
+    if(Number.isNaN(apoDe)||Number.isNaN(apoA))return bad("L’apogée s’écrit avec des années à 4 chiffres (ex. 2028).");
+    if(apoDe&&apoA&&apoDe>apoA)return bad("Dans l’apogée, la première année doit être avant la seconde.",f.apoDe);
+    const cepages=[];let sum=0;
+    for(const r of rows.querySelectorAll(".cr")){
+      const s=r.querySelector(".cn"),nom=s.value==="__autre"?r.querySelector(".ca").value.trim():s.value,p=numIn(r.querySelector(".cp").value);
+      if(!nom){if(r.querySelector(".cp").value.trim())return bad("Choisis le nom du cépage pour chaque pourcentage.",s);continue}
+      if(Number.isNaN(p)||p!=null&&(p<=0||p>100))return bad(`Le pourcentage de ${nom} doit être un nombre entre 1 et 100.`,r.querySelector(".cp"));
+      if(cepages.some(c=>coll(c.nom,nom)===0))return bad(`${nom} est en double dans les cépages.`,s);
+      cepages.push({nom,pct:p});sum+=p||0;
+    }
+    if(sum>100.001)return bad(`Le total des cépages fait ${String(Math.round(sum*10)/10).replace(".",",")} % : il ne peut pas dépasser 100 %.`);
+    const now=new Date().toISOString();
+    const obj={...(v||{}),id:v?.id||uid(),couleur,pays:f.pays.value.trim(),appellation:f.appellation.value.trim(),region,domaine,cuvee:f.cuvee.value.trim(),
+      millesime:f.mil.value,degre,gamme:pick("gam"),apogeeDe:apoDe||"",apogeeA:apoA||"",cepages,quantite:qte,lieuId:f.lieu.value,notes:f.notes.value.trim(),
+      prix:prix==null?null:Math.round(prix*100)/100,dateAchat:f.dateAchat.value,lieuAchat:pick("ach"),createdAt:v?.createdAt||now,updatedAt:now};
+    f.querySelector("[type=submit]").disabled=true;
+    try{commitCave(withVins(a=>{const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj;return a}));toast(v?"Vin modifié":pl(qte,"bouteille")+" ajoutée"+(qte>1?"s":""));vinDetail(obj.id,true);sheet.scrollTop=0}
+    catch(x){err.textContent="L’enregistrement a échoué. Réessaie.";f.querySelector("[type=submit]").disabled=false}
+  };
+}
+
+/* ---------- sortir un vin ---------- */
+function pickOut(){
+  mode="pick";openId=null;
+  const l=enCave().sort((a,b)=>coll(a.region||"~",b.region||"~")||byName(a,b));
+  openSheet(head("Sortir un vin")+`<input class="search" id="pq" type="search" placeholder="Rechercher un vin…" autocomplete="off" aria-label="Rechercher un vin" style="margin-bottom:12px"><div class="list" id="pList"></div>`);
+  const draw=()=>{const q=norm($("#pq").value.trim());
+    const m=l.filter(v=>!q||norm([v.domaine,v.cuvee,v.appellation,v.region,v.millesime].join(" ")).includes(q));
+    $("#pList").innerHTML=m.length?m.map(v=>`<button class="row" data-k="pick" data-id="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([v.cuvee,v.region].filter(Boolean).join(" · "))}</span></span><span class="badge b-qte">×${reste(v)}</span>${CHEV}</button>`).join(""):'<div class="empty" style="border:0">Aucun vin trouvé.</div>'};
+  $("#pq").oninput=draw;draw();
+}
+function outForm(v,fromPick){
+  mode="oform";openId=v.id;const r=reste(v);
+  openSheet(head("Sortir une bouteille")+`
+  <p class="otitle"><span class="cdot ${esc(v.couleur||"")}"></span><b>${esc(vTitle(v))}</b>${v.cuvee?` · ${esc(v.cuvee)}`:""}<br><span>${pl(r,"bouteille")} en cave</span></p>
+  <form id="fOut" novalidate>
+    <div class="two"><label class="f"><span>Date *</span><input type="date" name="date" value="${today()}"></label>
+    <label class="f"><span>Nombre de bouteilles *</span><input type="number" name="qte" inputmode="numeric" min="1" max="${r}" value="1"></label></div>
+    <label class="f"><span>Note (facultatif)</span><textarea name="note" maxlength="2000" placeholder="Occasion, impression…"></textarea></label>
+    <p class="err" id="fErr"></p>
+    <div class="foot"><button type="button" class="btn ghost" data-k="${fromPick?"close":"back"}">Annuler</button><button class="btn" type="submit">Sortir</button></div>
+  </form>`);
+  const f=$("#fOut");
+  f.onsubmit=e=>{e.preventDefault();const err=$("#fErr"),q=Number(f.qte.value);
+    if(!f.date.value){err.textContent="Indique la date.";return}
+    if(!Number.isInteger(q)||q<1||q>reste(v)){err.textContent=`Indique un nombre entre 1 et ${reste(v)}.`;f.qte.focus();return}
+    const s={id:uid(),vinId:v.id,date:f.date.value,qte:q,note:f.note.value.trim(),createdAt:new Date().toISOString()};
+    try{commitCave({...KC(),sorties:[...KC().sorties,s]});toast(q>1?q+" bouteilles sorties":"Bouteille sortie");vinDetail(v.id,true)}
+    catch(x){err.textContent="L’enregistrement a échoué. Réessaie."}
+  };
+}
+
+/* ---------- lieux de stockage ---------- */
+function lieuxSheet(){
+  mode="lieux";openId=null;
+  const l=[...KC().lieux].sort((a,b)=>coll(a.nom,b.nom));
+  const nb=id=>enCave().filter(v=>v.lieuId===id).reduce((a,v)=>a+reste(v),0);
+  const html=head("Mes lieux de stockage")+`
+  <form id="fLieu" class="addl" novalidate><input name="nom" maxlength="80" placeholder="Ex. : Cave à vin, Cellier, Chez mes parents…" aria-label="Nom du nouveau lieu" autocomplete="off"><button class="btn" type="submit">Ajouter</button></form>
+  <p class="err" id="fErr"></p>
+  ${l.length?`<div class="list">${l.map(x=>`<div class="row"><span class="nm">${esc(x.nom)}<span class="sub">${pl(nb(x.id),"bouteille")}</span></span><button class="btn danger sm" data-k="ldel" data-id="${esc(x.id)}">Enlever</button></div>`).join("")}</div>`:'<div class="empty">Aucun lieu pour l’instant.</div>'}`;
+  if(scrim.classList.contains("on")&&mode==="lieux"&&sheet.querySelector("#fLieu"))sheet.innerHTML='<div class="grab"></div>'+html;else openSheet(html);
+  const f=$("#fLieu");
+  f.onsubmit=e=>{e.preventDefault();const nom=f.nom.value.trim(),err=$("#fErr");
+    if(!nom){err.textContent="Écris le nom du lieu.";f.nom.focus();return}
+    if(KC().lieux.some(x=>coll(x.nom,nom)===0)){err.textContent="Ce lieu existe déjà.";return}
+    try{commitCave({...KC(),lieux:[...KC().lieux,{id:uid(),nom,createdAt:new Date().toISOString()}]});toast("Lieu ajouté");lieuxSheet()}catch(x){err.textContent="L’enregistrement a échoué. Réessaie."}
+  };
+}
+
+/* ---------- vins consommés ---------- */
+function consoSheet(){
+  mode="conso";openId=null;
+  const so=[...KC().sorties].filter(s=>vinById(s.vinId)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt)));
+  const days=new Map();so.forEach(s=>{if(!days.has(s.date))days.set(s.date,[]);days.get(s.date).push(s)});
+  openSheet(head("Vins consommés")+(so.length?[...days].map(([d,l])=>`<div class="block"><h2>${esc(fdate(d))}</h2><div class="list">${l.map(s=>{const v=vinById(s.vinId);return`<button class="row" data-k="open" data-id="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([v.cuvee,pl(+s.qte,"bouteille")].filter(Boolean).join(" · "))}</span></span>${CHEV}</button>`}).join("")}</div></div>`).join(""):'<div class="empty">Aucune bouteille sortie pour l’instant.</div>'));
+}
+
+/* Boutons des panneaux de la cave. Écouteur en phase de capture : il passe avant celui des domaines. */
+sheet.addEventListener("click",e=>{
+  const sb=e.target.closest(".seg[data-opt] button");
+  if(sb&&sb.getAttribute("aria-pressed")==="true"){sb.setAttribute("aria-pressed","false");e.stopPropagation();return}
+  const b=e.target.closest("[data-k]");if(!b||b.closest("#cepRows")||b.dataset.k==="cadd")return;
+  const k=b.dataset.k,v=vinById(openId);
+  if(k==="close")closeSheet();
+  else if(k==="back"){v?vinDetail(v.id,true):closeSheet()}
+  else if(k==="edit"&&v)vinForm(v);
+  else if(k==="out"&&v)outForm(v,false);
+  else if(k==="pick"){const x=vinById(b.dataset.id);if(x)outForm(x,true)}
+  else if(k==="open"){vinDetail(b.dataset.id,true)}
+  else if(k==="unout"&&v){const s=KC().sorties.find(x=>x.id===b.dataset.s);if(s)confirmBox("Annuler cette sortie ?",`${pl(+s.qte,"bouteille")} du ${fdate(s.date)} reviendr${s.qte>1?"ont":"a"} dans ta cave.`,()=>{try{commitCave({...KC(),sorties:KC().sorties.filter(x=>x.id!==s.id)});toast("Sortie annulée");vinDetail(v.id,true)}catch(x){toast("L’enregistrement a échoué")}})}
+  else if(k==="del"&&v){const n=sortiesOf(v.id).length;confirmBox(`Supprimer « ${vTitle(v)} » ?`,`Le vin${n?` et l’historique de ses sorties`:""} seront supprimés définitivement. Pour un vin bu, utilise plutôt « Sortir une bouteille ».`,()=>{try{commitCave({...KC(),vins:KC().vins.filter(x=>x.id!==v.id),sorties:KC().sorties.filter(x=>x.vinId!==v.id)});closeSheet();toast("Vin supprimé")}catch(x){toast("La suppression a échoué")}})}
+  else if(k==="ldel"){const l=KC().lieux.find(x=>x.id===b.dataset.id);if(!l)return;const n=KC().vins.filter(x=>x.lieuId===l.id&&reste(x)>0).reduce((a,x)=>a+reste(x),0);
+    confirmBox(`Enlever « ${l.nom} » ?`,n?`${pl(n,"bouteille")} y ${n>1?"sont rangées":"est rangée"}. ${n>1?"Elles resteront":"Elle restera"} dans ta cave, sans lieu de stockage.`:"Aucune bouteille n’y est rangée.",()=>{try{commitCave({...KC(),lieux:KC().lieux.filter(x=>x.id!==l.id),vins:KC().vins.map(x=>x.lieuId===l.id?{...x,lieuId:""}:x)});toast("Lieu enlevé");lieuxSheet()}catch(x){toast("L’enregistrement a échoué")}})}
+},true);
+
+/* ---------- graphiques (SVG dessinés ici, sans bibliothèque : marchent hors connexion) ---------- */
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+function periods(per){
+  const now=new Date(),first=[...KC().vins.map(entreeDate),...KC().sorties.map(s=>s.date)].filter(Boolean).sort()[0];
+  let unit,start;
+  if(per==="1a"){unit=1;start=new Date(now.getFullYear(),now.getMonth()-11,1)}
+  else if(per==="3a"){unit=3;const q=Math.floor(now.getMonth()/3)*3;start=new Date(now.getFullYear(),q-33,1)}
+  else{
+    const f=first?new Date(+first.slice(0,4),+first.slice(5,7)-1,1):new Date(now.getFullYear(),now.getMonth(),1);
+    const months=(now.getFullYear()-f.getFullYear())*12+now.getMonth()-f.getMonth()+1;
+    unit=months<=24?1:months<=72?3:12;
+    start=unit===12?new Date(f.getFullYear(),0,1):unit===3?new Date(f.getFullYear(),Math.floor(f.getMonth()/3)*3,1):f;
+    if(months<6){unit=1;start=new Date(now.getFullYear(),now.getMonth()-5,1)}
+  }
+  const out=[];
+  for(let d=new Date(start);d<=now;d=new Date(d.getFullYear(),d.getMonth()+unit,1)){
+    const e=new Date(d.getFullYear(),d.getMonth()+unit,0);
+    const label=unit===12?String(d.getFullYear()):unit===3?`T${Math.floor(d.getMonth()/3)+1} ${String(d.getFullYear()).slice(2)}`:d.toLocaleDateString("fr-FR",{month:"short"}).replace(".","")+" "+String(d.getFullYear()).slice(2);
+    out.push({from:ymd(d),to:ymd(e),label});
+  }
+  return out;
+}
+function series(per){
+  const P=periods(per),V=KC().vins,S=KC().sorties.filter(s=>vinById(s.vinId));
+  return P.map(p=>{
+    const inn=V.filter(v=>{const d=entreeDate(v);return d>=p.from&&d<=p.to}).reduce((a,v)=>a+(+v.quantite||0),0);
+    const out=S.filter(s=>s.date>=p.from&&s.date<=p.to).reduce((a,s)=>a+(+s.qte||0),0);
+    const stock=V.filter(v=>entreeDate(v)<=p.to).reduce((a,v)=>a+(+v.quantite||0),0)-S.filter(s=>s.date<=p.to).reduce((a,s)=>a+(+s.qte||0),0);
+    return{...p,inn,out,stock:Math.max(0,stock)};
+  });
+}
+const niceMax=m=>{if(m<=4)return 4;const raw=m/4,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p,st=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p;return Math.ceil(st)*4};
+const CW=340,CH=190,PL=30,PR=8,PT=14,PB=26;
+function axes(max,n,labels){
+  let g="";for(let i=0;i<=4;i++){const v=max*i/4,y=PT+(1-i/4)*(CH-PT-PB);g+=`<line x1="${PL}" x2="${CW-PR}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${PL-6}" y="${y+3.5}" text-anchor="end">${Math.round(v)}</text>`}
+  const step=Math.ceil(n/5);labels.forEach((l,i)=>{if(n<=6||i%step===0||i===n-1){if(n>6&&i!==n-1&&n-1-i<step)return;g+=`<text x="${l.x>CW-PR-22?CW-PR:l.x}" y="${CH-8}" text-anchor="${l.x>CW-PR-22?"end":"middle"}">${esc(l.t)}</text>`}});
+  return g;
+}
+function lineChart(d){
+  const n=d.length,max=niceMax(Math.max(...d.map(x=>x.stock),0)),w=CW-PL-PR,h=CH-PT-PB;
+  const X=i=>PL+(n>1?i*w/(n-1):w/2),Y=v=>PT+(1-v/max)*h;
+  const pts=d.map((x,i)=>[X(i),Y(x.stock)]),line=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+  const last=pts[n-1];
+  return`<svg class="chart" viewBox="0 0 ${CW} ${CH}" role="img" aria-label="Évolution du stock : ${d.map(x=>x.label+" "+x.stock).join(", ")}">${axes(max,n,d.map((x,i)=>({x:X(i),t:x.label})))}
+  <path d="${line} L${X(n-1).toFixed(1)} ${Y(0)} L${X(0).toFixed(1)} ${Y(0)} Z" fill="var(--wine-soft)" opacity=".7"/><path d="${line}" fill="none" stroke="var(--wine)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  ${n<=12?pts.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="var(--wine)"/>`).join(""):""}
+  <circle cx="${last[0]}" cy="${last[1]}" r="4.5" fill="var(--card)" stroke="var(--wine)" stroke-width="2.5"/><text x="${last[0]-6}" y="${Math.max(10,last[1]-9)}" text-anchor="end" class="vlab">${d[n-1].stock}</text></svg>`;
+}
+function barChart(d){
+  const n=d.length,max=niceMax(Math.max(...d.map(x=>Math.max(x.inn,x.out)),0)),w=CW-PL-PR,h=CH-PT-PB,gw=w/n,bw=Math.min(13,gw*.36);
+  const cx=i=>PL+gw*(i+.5),Y=v=>PT+(1-v/max)*h;let b="";
+  d.forEach((x,i)=>{const c=cx(i);
+    if(x.inn){b+=`<rect x="${(c-bw-1).toFixed(1)}" y="${Y(x.inn).toFixed(1)}" width="${bw.toFixed(1)}" height="${(Y(0)-Y(x.inn)).toFixed(1)}" rx="2.5" fill="var(--wine)"/>`;if(n<=12)b+=`<text x="${(c-bw/2-1).toFixed(1)}" y="${(Y(x.inn)-3).toFixed(1)}" text-anchor="middle" class="vlab s">${x.inn}</text>`}
+    if(x.out){b+=`<rect x="${(c+1).toFixed(1)}" y="${Y(x.out).toFixed(1)}" width="${bw.toFixed(1)}" height="${(Y(0)-Y(x.out)).toFixed(1)}" rx="2.5" fill="#8fb0d6"/>`;if(n<=12)b+=`<text x="${(c+bw/2+1).toFixed(1)}" y="${(Y(x.out)-3).toFixed(1)}" text-anchor="middle" class="vlab s">${x.out}</text>`}
+  });
+  return`<div class="legend"><span><i style="background:var(--wine)"></i>Entrées</span><span><i style="background:#8fb0d6"></i>Sorties</span></div><svg class="chart" viewBox="0 0 ${CW} ${CH}" role="img" aria-label="Entrées et sorties : ${d.map(x=>`${x.label} ${x.inn} entrées ${x.out} sorties`).join(", ")}">${axes(max,n,d.map((x,i)=>({x:cx(i),t:x.label})))}${b}</svg>`;
+}
+function donut(items,total,word){
+  const R=74,r=46,c=80;let a=-Math.PI/2,p="";
+  const pt=(rad,ang)=>[(c+rad*Math.cos(ang)).toFixed(2),(c+rad*Math.sin(ang)).toFixed(2)];
+  items.forEach(it=>{const da=it.n/total*Math.PI*2;
+    if(items.length===1){p+=`<circle cx="${c}" cy="${c}" r="${(R+r)/2}" fill="none" stroke="${it.col}" stroke-width="${R-r}"/>`;return}
+    const b=a+da,l=da>Math.PI?1:0,[x1,y1]=pt(R,a),[x2,y2]=pt(R,b),[x3,y3]=pt(r,b),[x4,y4]=pt(r,a);
+    p+=`<path d="M${x1} ${y1}A${R} ${R} 0 ${l} 1 ${x2} ${y2}L${x3} ${y3}A${r} ${r} 0 ${l} 0 ${x4} ${y4}Z" fill="${it.col}" stroke="var(--card)" stroke-width="2"/>`;a=b});
+  return`<svg class="donut" viewBox="0 0 160 160" role="img" aria-label="${items.map(i=>esc(i.t)+" "+i.n).join(", ")}">${p}<text x="80" y="80" text-anchor="middle" class="dn">${total}</text><text x="80" y="98" text-anchor="middle" class="dw">${word}</text></svg>`;
+}
+const perSeg=()=>`<div class="seg per" role="group" aria-label="Période">${[["1a","1 an"],["3a","3 ans"],["max","Tout"]].map(([k,t])=>`<button type="button" data-per="${k}" aria-pressed="${kst.per===k}">${t}</button>`).join("")}</div>`;
+const fdata=(k,val,t)=>esc(JSON.stringify([k,val,t]));
+function tRows(rows,k,t,unit){
+  const max=Math.max(...rows.map(r=>r.n),1);
+  return rows.map(r=>`<button class="trow" data-filt="${fdata(k,r.key,t)}">${r.dot||""}<span class="nm">${esc(r.t)}</span><span class="bar"><i style="width:${(r.n/max*100).toFixed(1)}%"></i></span><span class="v">${r.n}</span>${CHEV}</button>`).join("")+(unit?`<p class="cs" style="margin:8px 2px 0">${unit}</p>`:"");
+}
+function renderStats(){
+  const box=$("#cvStats");if(!box)return;
+  const V=enCave(),n=V.reduce((a,v)=>a+reste(v),0);
+  if(!KC().vins.length){box.innerHTML=`<div class="empty"><p>Ajoute ton premier vin : les graphiques de ta cave apparaîtront ici.</p><button class="btn" data-k="add">Ajouter un vin</button></div>`;return}
+  const d=series(kst.per),cnt=(keyf)=>{const m=new Map();V.forEach(v=>{const k=keyf(v);m.set(k,(m.get(k)||0)+reste(v))});return m};
+  let h="";
+  h+=`<div class="card"><h3>Évolution de mon stock</h3><p class="cs">Bouteilles en cave à la fin de chaque période</p>${perSeg()}${lineChart(d)}</div>`;
+  h+=`<div class="card"><h3>Entrées et sorties</h3><p class="cs">Bouteilles par ${kst.per==="1a"?"mois":"période"} · entrée = date d’achat (ou d’ajout dans l’appli)</p>${perSeg()}${barChart(d)}</div>`;
+  if(n){
+    const reg=[...cnt(v=>v.region||"")].map(([key,c])=>({key,n:c,t:key||"Sans région",col:rcol(key||"Sans région")})).sort((a,b)=>b.n-a.n||coll(a.t,b.t));
+    h+=`<div class="card"><h3>Mes vins par région</h3><p class="cs">Nombre de bouteilles</p>${donut(reg,n,n>1?"bouteilles":"bouteille")}${tRows(reg.map(r=>({...r,dot:`<span class="dot" style="background:${r.col}"></span>`})),"region","Région")}</div>`;
+    const priced=V.filter(v=>v.prix!=null),nb=priced.reduce((a,v)=>a+reste(v),0),val=priced.reduce((a,v)=>a+v.prix*reste(v),0),miss=n-nb;
+    h+=`<div class="card"><h3>Valeur de ma cave</h3><p class="cs">D’après les prix d’achat des bouteilles en cave</p><div class="kpis"><div class="kpi"><b>${feur(val)}</b><span>Valeur d’achat</span></div><div class="kpi"><b>${nb?feur(val/nb):"—"}</b><span>Prix moyen d’une bouteille</span></div></div>${miss?`<p class="cs" style="margin:10px 2px 0">${pl(miss,"bouteille")} sans prix ${miss>1?"ne sont pas comptées":"n’est pas comptée"}.</p>`:""}</div>`;
+    const cc=cnt(v=>v.couleur||"");
+    h+=`<div class="card"><h3>Mes vins par couleur</h3><p class="cs">Nombre de bouteilles</p><div class="coul">${COUL.map(([k,t])=>`<button class="ck" data-filt="${fdata("couleur",k,"Couleur")}">${bottle(k)}<span><b>${cc.get(k)||0}</b>${t}</span></button>`).join("")}</div>${cc.get("")?`<p class="cs" style="margin:10px 2px 0">${pl(cc.get(""),"bouteille")} sans couleur.</p>`:""}</div>`;
+    const gc=cnt(v=>v.gamme||"");
+    h+=`<div class="card"><h3>Mes vins par gamme</h3><p class="cs">Nombre de bouteilles</p>${tRows([...GAM].reverse().map(([k,t])=>({key:k,t,n:gc.get(k)||0})).concat(gc.get("")?[{key:"",t:"Gamme non indiquée",n:gc.get("")}]:[]),"gamme","Gamme")}</div>`;
+    const cm=new Map();V.forEach(v=>(v.cepages||[]).forEach(c=>{const k=[...cm.keys()].find(x=>coll(x,c.nom)===0)||c.nom;cm.set(k,(cm.get(k)||0)+1)}));
+    const cr=[...cm].map(([key,c])=>({key,t:key,n:c})).sort((a,b)=>b.n-a.n||coll(a.t,b.t));
+    h+=`<div class="card"><h3>Mes vins par cépage</h3><p class="cs">Nombre de vins (références) contenant ce cépage</p>${cr.length?tRows(cr,"cepage","Cépage"):'<p class="cs">Aucun cépage renseigné pour l’instant.</p>'}</div>`;
+    const mc=cnt(v=>v.millesime?String(v.millesime):"");
+    const mr=[...mc].map(([key,c])=>({key,t:key==="NM"?"Non millésimé":key||"Non indiqué",n:c})).sort((a,b)=>gOrder("millesime",a.key,b.key));
+    h+=`<div class="card"><h3>Mes vins par millésime</h3><p class="cs">Nombre de bouteilles</p>${tRows(mr,"millesime","Millésime")}</div>`;
+  }
+  const lastIn=[...KC().vins].sort((a,b)=>entreeDate(b).localeCompare(entreeDate(a))||String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,5);
+  const lastOut=[...KC().sorties].filter(s=>vinById(s.vinId)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,5);
+  const li=(v,date,q)=>`<button class="row" data-vin="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([fdate(date),pl(q,"bouteille")].join(" · "))}</span></span>${CHEV}</button>`;
+  h+=`<div class="card"><h3>Mes dernières entrées</h3><div class="list flat">${lastIn.map(v=>li(v,entreeDate(v),+v.quantite||0)).join("")}</div></div>`;
+  h+=`<div class="card"><h3>Mes dernières sorties</h3>${lastOut.length?`<div class="list flat">${lastOut.map(s=>li(vinById(s.vinId),s.date,+s.qte)).join("")}</div>`:'<p class="cs">Aucune sortie pour l’instant.</p>'}</div>`;
+  box.innerHTML=h;
+}
 
 go(location.hash.slice(1)||"accueil");
 render();

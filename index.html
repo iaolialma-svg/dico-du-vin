@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mon Dico du Vin</title>
-<meta name="description" content="Carnet de vin personnel : domaines, visites, cépages, et bientôt millésimes, dégustation et cave.">
+<meta name="description" content="Carnet de vin personnel : domaines, visites, cépages, cave, et bientôt millésimes et dégustation.">
 <meta name="theme-color" content="#fbf6f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1b1418" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -30,9 +30,8 @@
   <p class="hello" id="hello">Chargement de ton carnet…</p>
   <div class="tiles">
     <button class="tile t5" data-go="cave">
-      <span class="soon">Bientôt</span>
       <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--card)" stroke="#6f93bf" stroke-width="3" stroke-linejoin="round"><path d="M14 58V30c0-6 4-8 4-14V7h6v9c0 6 4 8 4 14v28z"/><path d="M36 58V30c0-6 4-8 4-14V7h6v9c0 6 4 8 4 14v28z"/></g><path d="M16 40h10M38 40h10" stroke="#6f93bf" stroke-width="5"/></svg>
-      <b>Ma cave</b><span>Mes bouteilles</span>
+      <b>Ma cave</b><span id="caveCount">Mes bouteilles</span>
     </button>
     <button class="tile t1" data-go="domaines">
       <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 54V30l24-16 24 16v24z" fill="var(--card)" opacity=".9"/><path d="M8 30l24-16 24 16" fill="none" stroke="var(--wine)" stroke-width="3" stroke-linejoin="round"/><rect x="26" y="38" width="12" height="16" rx="2" fill="var(--wine)"/><path d="M4 58h56" stroke="var(--wine)" stroke-width="3" stroke-linecap="round"/></svg>
@@ -79,7 +78,27 @@
 </section>
 <section class="view wrap" id="v-millesimes"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--gold)"/><rect x="17" y="19" width="30" height="27" rx="4" fill="var(--card)" stroke="#c9a54c" stroke-width="2.5"/><path d="M17 27h30" stroke="#c9a54c" stroke-width="2.5"/></svg><h2>Les millésimes</h2><p>Cet onglet sera construit à la prochaine étape.</p></div></section>
 <section class="view wrap" id="v-degustation"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--lav)"/><path d="M24 14h16l-1.4 12a6.6 6.6 0 0 1-13.2 0z" fill="#b9a6dd"/><path d="M32 33v13M26 48h12" stroke="#9c86c4" stroke-width="2.5" stroke-linecap="round"/></svg><h2>La dégustation</h2><p>Cet onglet sera construit à la prochaine étape.</p></div></section>
-<section class="view wrap" id="v-cave"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--sky)"/><g fill="var(--card)" stroke="#6f93bf" stroke-width="2.5" stroke-linejoin="round"><path d="M18 50V30c0-4 3-6 3-10v-7h5v7c0 4 3 6 3 10v20z"/><path d="M35 50V30c0-4 3-6 3-10v-7h5v7c0 4 3 6 3 10v20z"/></g><path d="M19 38h9M36 38h9" stroke="#6f93bf" stroke-width="4"/></svg><h2>Ma cave</h2><p>Le suivi de tes bouteilles sera construit quand tu auras donné les instructions.</p></div></section>
+<section class="view wrap" id="v-cave">
+  <div id="caveHome">
+    <button class="hero" id="cvHero"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--card)" stroke="#6f93bf" stroke-width="3" stroke-linejoin="round"><path d="M14 58V30c0-6 4-8 4-14V7h6v9c0 6 4 8 4 14v28z"/><path d="M36 58V30c0-6 4-8 4-14V7h6v9c0 6 4 8 4 14v28z"/></g><path d="M16 40h10M38 40h10" stroke="#6f93bf" stroke-width="5"/></svg><span class="big" id="cvN">0</span><span class="lb" id="cvNl">bouteille</span><span class="go">Voir la liste de mes vins ›</span></button>
+    <div class="actions">
+      <button class="btn" id="cvAdd"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Ajouter un vin</button>
+      <button class="btn ghost" id="cvOut">Sortir un vin</button>
+    </div>
+    <div class="list" style="margin-bottom:18px">
+      <button class="row" id="cvLieux"><span class="nm">Mes lieux de stockage<span class="sub" id="cvLieuxN"></span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="row" id="cvConso"><span class="nm">Vins consommés<span class="sub" id="cvConsoN"></span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div id="cvStats"></div>
+  </div>
+  <div id="caveList" hidden>
+    <button class="cvback" id="cvBack">‹ Ma cave</button>
+    <input class="search" id="kq" type="search" placeholder="Rechercher un vin, un cépage…" autocomplete="off" aria-label="Rechercher un vin">
+    <label class="ksort"><span>Trier par</span><select id="ksort"></select></label>
+    <div id="kfilt"></div>
+    <div id="vinList"></div>
+  </div>
+</section>
 </main>
 
 <nav class="nav" aria-label="Onglets">

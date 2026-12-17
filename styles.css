@@ -125,3 +125,48 @@ button{cursor:pointer}
 .src{font-size:12.5px;color:var(--mute);margin:6px 0 0}.src a{color:var(--wine);overflow-wrap:anywhere}
 .nr{color:var(--mute);font-style:italic;font-size:14px}
 .cul{margin:0;padding-left:1.1em}.cul li{margin-bottom:6px}
+
+/* onglet Ma cave */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hero{position:relative;width:100%;border:0;border-radius:22px;background:var(--sky);padding:18px 18px 16px;text-align:left;display:flex;flex-direction:column;gap:2px;transition:transform .15s}
+.hero:active{transform:scale(.98)}
+.hero svg{position:absolute;right:16px;top:16px;width:84px;height:84px}
+.hero .big{font-size:58px;font-weight:800;line-height:1}
+.hero .lb{font-size:16px;font-weight:700;color:var(--mute)}
+.hero .go{margin-top:12px;font-weight:800;color:var(--wine)}
+.cvback{border:0;background:none;color:var(--wine);font-weight:800;font-size:16px;padding:4px 2px 12px;min-height:40px}
+.ksort{display:flex;align-items:center;gap:10px;margin:12px 0}.ksort span{font-size:14px;font-weight:700;color:var(--mute);flex:none}
+.ksort select{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:8px 10px;font-size:16px}
+.fchip{border:0;border-radius:99px;background:var(--wine-soft);font-weight:700;font-size:14px;padding:7px 14px;margin:0 0 14px;min-height:36px}
+.b-qte{background:var(--sky)}
+.cdot.rose{background:#f0a8b8}.cdot.effervescent{background:#d6c16a;box-shadow:inset 0 0 0 2px #fff8}
+.chip.kc,.chip.kq{background:var(--card);border:1px solid var(--line);padding:3px 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 14px 12px;margin-bottom:14px}
+.card h3{font-size:17px;font-weight:800;margin:0 0 3px}
+.cs{font-size:13px;color:var(--mute);margin:0 0 10px}
+.seg.per{margin-bottom:10px}.seg.per button{min-height:36px;font-size:14px}
+.chart{display:block;width:100%;height:auto}
+.chart text{font-size:10px;fill:var(--mute);font-family:inherit}
+.chart .vlab{font-size:12px;font-weight:800;fill:var(--ink)}.chart .vlab.s{font-size:9.5px}
+.legend{display:flex;gap:16px;justify-content:center;font-size:13px;font-weight:700;color:var(--mute);margin:0 0 4px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.donut{display:block;width:190px;height:190px;margin:4px auto 10px}
+.donut .dn{font-size:26px;font-weight:800;fill:var(--ink)}.donut .dw{font-size:12px;fill:var(--mute)}
+.trow{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 2px;border:0;border-top:1px solid var(--line);background:none;text-align:left}
+.trow .nm{flex:1;font-weight:700;overflow-wrap:anywhere}
+.trow .v{font-weight:800;min-width:2.2ch;text-align:right}
+.bar{width:64px;height:9px;border-radius:99px;background:var(--line);overflow:hidden;flex:none}.bar i{display:block;height:100%;background:var(--wine);border-radius:99px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--bg);border-radius:14px;padding:12px}.kpi b{display:block;font-size:21px;font-weight:800}.kpi span{font-size:13px;color:var(--mute)}
+.coul{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ck{display:flex;align-items:center;gap:12px;border:0;border-radius:14px;background:var(--bg);padding:10px 12px;text-align:left}
+.ck svg{width:22px;height:52px;flex:none}.ck span{font-size:13px;color:var(--mute);font-weight:700}.ck b{display:block;font-size:22px;color:var(--ink);line-height:1.1}
+.list.flat{border:0;border-radius:0}.list.flat .row{padding-inline:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two input{width:100%;min-height:46px;border-radius:13px;border:1px solid var(--line);background:var(--card);padding:10px 12px;font-size:16px}
+.cr{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.cr select,.cr input{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:8px 10px;font-size:16px}
+.cr .cn{flex:1 1 150px}.cr .ca{flex:1 1 100%;order:3}.cr .cp{width:64px;flex:none}.cr .x{width:36px;height:36px}
+.otitle{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px}.otitle span:not(.cdot){color:var(--mute);font-size:14px}.otitle .cdot{display:inline-block;margin-right:8px}
+.addl{display:flex;gap:8px;margin-bottom:12px}.addl input{flex:1;min-height:46px;border-radius:13px;border:1px solid var(--line);background:var(--card);padding:10px 12px;font-size:16px}
+[data-seg=coul] button{flex:1 1 40%}[data-seg=gam] button,[data-seg=ach] button{font-size:15px;padding:0 4px}
