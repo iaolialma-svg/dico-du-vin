@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mon Dico du Vin</title>
-<meta name="description" content="Carnet de vin personnel : domaines, visites, cépages, et bientôt millésimes et dégustation.">
+<meta name="description" content="Carnet de vin personnel : domaines, visites, cépages, et bientôt millésimes, dégustation et cave.">
 <meta name="theme-color" content="#fbf6f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1b1418" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -29,6 +29,11 @@
 <section class="view wrap" id="v-accueil">
   <p class="hello" id="hello">Chargement de ton carnet…</p>
   <div class="tiles">
+    <button class="tile t5" data-go="cave">
+      <span class="soon">Bientôt</span>
+      <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--card)" stroke="#6f93bf" stroke-width="3" stroke-linejoin="round"><path d="M14 58V30c0-6 4-8 4-14V7h6v9c0 6 4 8 4 14v28z"/><path d="M36 58V30c0-6 4-8 4-14V7h6v9c0 6 4 8 4 14v28z"/></g><path d="M16 40h10M38 40h10" stroke="#6f93bf" stroke-width="5"/></svg>
+      <b>Ma cave</b><span>Mes bouteilles</span>
+    </button>
     <button class="tile t1" data-go="domaines">
       <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 54V30l24-16 24 16v24z" fill="var(--card)" opacity=".9"/><path d="M8 30l24-16 24 16" fill="none" stroke="var(--wine)" stroke-width="3" stroke-linejoin="round"/><rect x="26" y="38" width="12" height="16" rx="2" fill="var(--wine)"/><path d="M4 58h56" stroke="var(--wine)" stroke-width="3" stroke-linecap="round"/></svg>
       <b>Mes domaines</b><span id="tileCount">—</span>
@@ -74,10 +79,12 @@
 </section>
 <section class="view wrap" id="v-millesimes"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--gold)"/><rect x="17" y="19" width="30" height="27" rx="4" fill="var(--card)" stroke="#c9a54c" stroke-width="2.5"/><path d="M17 27h30" stroke="#c9a54c" stroke-width="2.5"/></svg><h2>Les millésimes</h2><p>Cet onglet sera construit à la prochaine étape.</p></div></section>
 <section class="view wrap" id="v-degustation"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--lav)"/><path d="M24 14h16l-1.4 12a6.6 6.6 0 0 1-13.2 0z" fill="#b9a6dd"/><path d="M32 33v13M26 48h12" stroke="#9c86c4" stroke-width="2.5" stroke-linecap="round"/></svg><h2>La dégustation</h2><p>Cet onglet sera construit à la prochaine étape.</p></div></section>
+<section class="view wrap" id="v-cave"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--sky)"/><g fill="var(--card)" stroke="#6f93bf" stroke-width="2.5" stroke-linejoin="round"><path d="M18 50V30c0-4 3-6 3-10v-7h5v7c0 4 3 6 3 10v20z"/><path d="M35 50V30c0-4 3-6 3-10v-7h5v7c0 4 3 6 3 10v20z"/></g><path d="M19 38h9M36 38h9" stroke="#6f93bf" stroke-width="4"/></svg><h2>Ma cave</h2><p>Le suivi de tes bouteilles sera construit quand tu auras donné les instructions.</p></div></section>
 </main>
 
 <nav class="nav" aria-label="Onglets">
   <button data-go="accueil"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Accueil</button>
+  <button data-go="cave"><svg viewBox="0 0 24 24"><path d="M9.5 21V11.5c0-1.8 1.5-2.6 1.5-4.5V3h2v4c0 1.9 1.5 2.7 1.5 4.5V21z"/><path d="M9.5 15h5"/></svg>Ma cave</button>
   <button data-go="domaines"><svg viewBox="0 0 24 24"><path d="M3 20V10l9-6 9 6v10z"/><path d="M10 20v-5h4v5"/></svg>Domaines</button>
   <button data-go="cepages"><svg viewBox="0 0 24 24"><circle cx="9" cy="10" r="3"/><circle cx="15" cy="10" r="3"/><circle cx="12" cy="15" r="3"/><circle cx="12" cy="20.5" r="1.5"/><path d="M12 7c0-2 1-3.5 3-4"/></svg>Cépages</button>
   <button data-go="millesimes"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9.5h16M8 3v4M16 3v4"/></svg>Millésimes</button>

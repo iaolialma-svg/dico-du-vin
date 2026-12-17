@@ -2,7 +2,7 @@
 const REGIONS=["Alsace","Beaujolais","Bordeaux","Bourgogne","Champagne","Corse","Jura","Languedoc-Roussillon","Provence","Savoie","Vallée de la Loire","Vallée du Rhône"];
 const RCOL={"Alsace":"#e7efb8","Beaujolais":"#e3d4f2","Bordeaux":"#efc3cf","Bourgogne":"#f6d2dc","Champagne":"#f6e7b3","Corse":"#c9ecdf","Jura":"#f1e2b8","Languedoc-Roussillon":"#f8d6bf","Provence":"#dcd3f3","Savoie":"#cfe3f4","Vallée de la Loire":"#d3e9cf","Vallée du Rhône":"#f6cdb8"};
 const EXTRA=["#f3d3e6","#d5eef0","#ece0c9","#d8dcf3","#e2f0d0","#f5dccf"];
-const VIEWS={accueil:"Mon Dico du Vin",domaines:"Mes domaines",cepages:"Les cépages",millesimes:"Les millésimes",degustation:"La dégustation"};
+const VIEWS={accueil:"Mon Dico du Vin",domaines:"Mes domaines",cepages:"Les cépages",millesimes:"Les millésimes",degustation:"La dégustation",cave:"Ma cave"};
 const STAR='<path d="M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z"/>';
 const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const XI='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
