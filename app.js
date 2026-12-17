@@ -355,7 +355,10 @@ const vinById=id=>KC().vins.find(v=>v.id===id);
 const lieuNom=id=>(KC().lieux.find(l=>l.id===id)||{}).nom||"";
 const entreeDate=v=>v.dateAchat||String(v.createdAt||"").slice(0,10)||today();
 const milTxt=v=>v.millesime==="NM"?"Non millésimé":v.millesime?String(v.millesime):"";
-const vTitle=v=>[v.millesime&&v.millesime!=="NM"?v.millesime:"",v.domaine].filter(Boolean).join(" · ");
+/* Titre d'un vin dans les listes (demande du 17 déc. 2026) : millésime · appellation · cuvée ; le domaine en petit dessous.
+   Sans appellation ni cuvée, le domaine sert de titre pour qu'aucune ligne ne reste vide. */
+const vTitle=v=>{const m=v.millesime&&v.millesime!=="NM"?v.millesime:"",t=[v.appellation,v.cuvee].filter(Boolean);return[m,...(t.length?t:[v.domaine])].filter(Boolean).join(" · ")};
+const vSub=v=>[v.appellation||v.cuvee?v.domaine:""];
 const feur=n=>n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
 const pl=(n,w,p)=>n+" "+(n>1?(p||w+"s"):w);
 const numIn=s=>{const t=String(s??"").replace(",",".").replace(/[\s%€]/g,"");if(!t)return null;const x=Number(t);return isFinite(x)?x:NaN};
@@ -405,7 +408,8 @@ function gOrder(k,a,b){
   if(k==="lieu")return coll(lieuNom(a),lieuNom(b));
   return coll(a,b);
 }
-const byName=(a,b)=>coll(a.domaine||"",b.domaine||"")||coll(a.cuvee||"",b.cuvee||"")||String(b.millesime||"").localeCompare(String(a.millesime||""));
+const byName=(a,b)=>coll(a.appellation||"",b.appellation||"")||coll(a.cuvee||"",b.cuvee||"")||coll(a.domaine||"",b.domaine||"")||String(b.millesime||"").localeCompare(String(a.millesime||""));
+const byDom=(a,b)=>coll(a.domaine||"",b.domaine||"")||byName(a,b);
 function matchFilt(v){const f=kst.filt;if(!f)return true;if(f.k==="cepage")return(v.cepages||[]).some(c=>coll(c.nom,f.val)===0);return gKey(v,f.k)===f.val}
 function renderVinList(){
   const sel=$("#ksort");
@@ -419,7 +423,7 @@ function renderVinList(){
   if(!list.length){box.innerHTML=`<div class="empty"><p>Aucun vin ne correspond${kst.q?` à « ${esc(kst.q)} »`:""}.</p></div>`;return}
   const k=kst.sort;
   const extra=v=>k==="apogee"?(apoTxt(v)?"Apogée "+apoTxt(v):"Apogée non indiquée"):k==="prix"?(v.prix!=null?feur(v.prix)+" la bouteille":"Prix non indiqué"):k==="achat"?(v.dateAchat?"Acheté le "+fdate(v.dateAchat):"Date d’achat non indiquée"):"";
-  const row=v=>{const x=extra(v),sub=[v.cuvee,x].filter(Boolean).join(" · ");return`<button class="row" data-vin="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v)||"Vin sans nom")}${sub?`<span class="sub">${esc(sub)}</span>`:""}</span><span class="badge b-qte" aria-label="${pl(reste(v),"bouteille")}">×${reste(v)}</span>${CHEV}</button>`};
+  const row=v=>{const x=extra(v),sub=[...vSub(v),x].filter(Boolean).join(" · ");return`<button class="row" data-vin="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v)||"Vin sans nom")}${sub?`<span class="sub">${esc(sub)}</span>`:""}</span><span class="badge b-qte" aria-label="${pl(reste(v),"bouteille")}">×${reste(v)}</span>${CHEV}</button>`};
   if(GROUPED.includes(k)){
     const groups=new Map();list.forEach(v=>{const g=gKey(v,k);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(v)});
     box.innerHTML=[...groups.keys()].sort((a,b)=>gOrder(k,a,b)).map(g=>{const l=groups.get(g).sort(byName),nb=l.reduce((a,v)=>a+reste(v),0);
@@ -430,7 +434,7 @@ function renderVinList(){
     if(k==="apogee")s.sort((a,b)=>{const x=+a.apogeeA||+a.apogeeDe||1e9,y=+b.apogeeA||+b.apogeeDe||1e9;return x-y||byName(a,b)});
     else if(k==="prix")s.sort((a,b)=>(b.prix??-1)-(a.prix??-1)||byName(a,b));
     else if(k==="achat")s.sort((a,b)=>String(b.dateAchat||"").localeCompare(String(a.dateAchat||""))||byName(a,b));
-    else s.sort(byName);
+    else s.sort(byDom);
     box.innerHTML=`<div class="block"><h2>${esc(lab(SORTS,k))}<span class="n">${pl(s.reduce((a,v)=>a+reste(v),0),"bouteille")}</span></h2><div class="list">${s.map(row).join("")}</div></div>`;
   }
 }
@@ -562,13 +566,13 @@ function pickOut(){
   openSheet(head("Sortir un vin")+`<input class="search" id="pq" type="search" placeholder="Rechercher un vin…" autocomplete="off" aria-label="Rechercher un vin" style="margin-bottom:12px"><div class="list" id="pList"></div>`);
   const draw=()=>{const q=norm($("#pq").value.trim());
     const m=l.filter(v=>!q||norm([v.domaine,v.cuvee,v.appellation,v.region,v.millesime].join(" ")).includes(q));
-    $("#pList").innerHTML=m.length?m.map(v=>`<button class="row" data-k="pick" data-id="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([v.cuvee,v.region].filter(Boolean).join(" · "))}</span></span><span class="badge b-qte">×${reste(v)}</span>${CHEV}</button>`).join(""):'<div class="empty" style="border:0">Aucun vin trouvé.</div>'};
+    $("#pList").innerHTML=m.length?m.map(v=>`<button class="row" data-k="pick" data-id="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([...vSub(v),v.region].filter(Boolean).join(" · "))}</span></span><span class="badge b-qte">×${reste(v)}</span>${CHEV}</button>`).join(""):'<div class="empty" style="border:0">Aucun vin trouvé.</div>'};
   $("#pq").oninput=draw;draw();
 }
 function outForm(v,fromPick){
   mode="oform";openId=v.id;const r=reste(v);
   openSheet(head("Sortir une bouteille")+`
-  <p class="otitle"><span class="cdot ${esc(v.couleur||"")}"></span><b>${esc(vTitle(v))}</b>${v.cuvee?` · ${esc(v.cuvee)}`:""}<br><span>${pl(r,"bouteille")} en cave</span></p>
+  <p class="otitle"><span class="cdot ${esc(v.couleur||"")}"></span><b>${esc(vTitle(v))}</b>${vSub(v)[0]?`<br>${esc(vSub(v)[0])}`:""}<br><span>${pl(r,"bouteille")} en cave</span></p>
   <form id="fOut" novalidate>
     <div class="two"><label class="f"><span>Date *</span><input type="date" name="date" value="${today()}"></label>
     <label class="f"><span>Nombre de bouteilles *</span><input type="number" name="qte" inputmode="numeric" min="1" max="${r}" value="1"></label></div>
@@ -612,7 +616,7 @@ function consoSheet(){
   mode="conso";openId=null;
   const so=[...KC().sorties].filter(s=>vinById(s.vinId)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt)));
   const days=new Map();so.forEach(s=>{if(!days.has(s.date))days.set(s.date,[]);days.get(s.date).push(s)});
-  openSheet(head("Vins consommés")+(so.length?[...days].map(([d,l])=>`<div class="block"><h2>${esc(fdate(d))}</h2><div class="list">${l.map(s=>{const v=vinById(s.vinId);return`<button class="row" data-k="open" data-id="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([v.cuvee,pl(+s.qte,"bouteille"),s.score!=null&&s.score!==""?s.score+"/100":""].filter(Boolean).join(" · "))}</span></span>${CHEV}</button>`}).join("")}</div></div>`).join(""):'<div class="empty">Aucune bouteille sortie pour l’instant.</div>'));
+  openSheet(head("Vins consommés")+(so.length?[...days].map(([d,l])=>`<div class="block"><h2>${esc(fdate(d))}</h2><div class="list">${l.map(s=>{const v=vinById(s.vinId);return`<button class="row" data-k="open" data-id="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([...vSub(v),pl(+s.qte,"bouteille"),s.score!=null&&s.score!==""?s.score+"/100":""].filter(Boolean).join(" · "))}</span></span>${CHEV}</button>`}).join("")}</div></div>`).join(""):'<div class="empty">Aucune bouteille sortie pour l’instant.</div>'));
 }
 
 /* Boutons des panneaux de la cave. Écouteur en phase de capture : il passe avant celui des domaines. */
@@ -714,7 +718,9 @@ function renderStats(){
   h+=`<div class="card"><h3>Évolution de mon stock</h3><p class="cs">Bouteilles en cave à la fin de chaque période</p>${perSeg()}${lineChart(d)}</div>`;
   h+=`<div class="card"><h3>Entrées et sorties</h3><p class="cs">Bouteilles par ${kst.per==="1a"?"mois":"période"} · entrée = date d’achat (ou d’ajout dans l’appli)</p>${perSeg()}${barChart(d)}</div>`;
   if(n){
-    const reg=[...cnt(v=>v.region||"")].map(([key,c])=>({key,n:c,t:key||"Sans région",col:rcol(key||"Sans région")})).sort((a,b)=>b.n-a.n||coll(a.t,b.t));
+    /* Camembert : couleurs vives et bien distinctes (demande du 17 déc. 2026), attribuées dans l'ordre des parts. */
+    const PIE=["#c0475f","#3b7fc4","#e0a526","#3f9e6e","#8a5cc2","#e2733a","#2aa6a6","#d65fa6","#7a8a2e","#8c6a4f"];
+    const reg=[...cnt(v=>v.region||"")].map(([key,c])=>({key,n:c,t:key||"Sans région"})).sort((a,b)=>b.n-a.n||coll(a.t,b.t)).map((r,i)=>({...r,col:PIE[i%PIE.length]}));
     h+=`<div class="card"><h3>Mes vins par région</h3><p class="cs">Nombre de bouteilles</p>${donut(reg,n,n>1?"bouteilles":"bouteille")}${tRows(reg.map(r=>({...r,dot:`<span class="dot" style="background:${r.col}"></span>`})),"region","Région")}</div>`;
     const priced=V.filter(v=>v.prix!=null),nb=priced.reduce((a,v)=>a+reste(v),0),val=priced.reduce((a,v)=>a+v.prix*reste(v),0),miss=n-nb;
     h+=`<div class="card"><h3>Valeur de ma cave</h3><p class="cs">D’après les prix d’achat des bouteilles en cave</p><div class="kpis"><div class="kpi"><b>${feur(val)}</b><span>Valeur d’achat</span></div><div class="kpi"><b>${nb?feur(val/nb):"—"}</b><span>Prix moyen d’une bouteille</span></div></div>${miss?`<p class="cs" style="margin:10px 2px 0">${pl(miss,"bouteille")} sans prix ${miss>1?"ne sont pas comptées":"n’est pas comptée"}.</p>`:""}</div>`;
@@ -731,7 +737,7 @@ function renderStats(){
   }
   const lastIn=[...KC().vins].sort((a,b)=>entreeDate(b).localeCompare(entreeDate(a))||String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,5);
   const lastOut=[...KC().sorties].filter(s=>vinById(s.vinId)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,5);
-  const li=(v,date,q)=>`<button class="row" data-vin="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([fdate(date),pl(q,"bouteille")].join(" · "))}</span></span>${CHEV}</button>`;
+  const li=(v,date,q)=>`<button class="row" data-vin="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([...vSub(v),fdate(date),pl(q,"bouteille")].filter(Boolean).join(" · "))}</span></span>${CHEV}</button>`;
   h+=`<div class="card"><h3>Mes dernières entrées</h3><div class="list flat">${lastIn.map(v=>li(v,entreeDate(v),+v.quantite||0)).join("")}</div></div>`;
   h+=`<div class="card"><h3>Mes dernières sorties</h3>${lastOut.length?`<div class="list flat">${lastOut.map(s=>li(vinById(s.vinId),s.date,+s.qte)).join("")}</div>`:'<p class="cs">Aucune sortie pour l’instant.</p>'}</div>`;
   box.innerHTML=h;
@@ -818,7 +824,7 @@ function importSheet(){
     ${p.multi?`<p class="nr">${pl(p.multi,"vin")} acheté${p.multi>1?"s":""} en plusieurs fois : la date d’achat retenue est la plus ancienne.</p>`:""}
     ${nothing?'<p class="cs">Rien de nouveau dans ce fichier : tout est déjà dans ta cave.</p>':`
     ${p.nv.length?`<label class="f"><span>Ranger les nouveaux vins dans</span><select id="vnLieu"><option value="">${lieux.length?"Aucun lieu pour l’instant":"Aucun lieu (crée-en dans « Mes lieux de stockage »)"}</option>${lieux.map(l=>`<option value="${esc(l.id)}">${esc(l.nom)}</option>`).join("")}</select></label>`:""}
-    <h3 class="sec">Aperçu</h3><div class="list" style="margin-bottom:14px">${[...p.nv,...p.add].slice(0,8).map(v=>`<div class="row"><span class="cdot ${esc(v.couleur)}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([v.cuvee,v.region].filter(Boolean).join(" · "))}</span></span></div>`).join("")}${p.nv.length+p.add.length>8?`<div class="row"><span class="nm sub">… et ${p.nv.length+p.add.length-8} autres</span></div>`:""}</div>
+    <h3 class="sec">Aperçu</h3><div class="list" style="margin-bottom:14px">${[...p.nv,...p.add].slice(0,8).map(v=>`<div class="row"><span class="cdot ${esc(v.couleur)}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([...vSub(v),v.region].filter(Boolean).join(" · "))}</span></span></div>`).join("")}${p.nv.length+p.add.length>8?`<div class="row"><span class="nm sub">… et ${p.nv.length+p.add.length-8} autres</span></div>`:""}</div>
     <div class="foot"><button type="button" class="btn ghost" data-k="close">Annuler</button><button type="button" class="btn" id="vnGo">Importer</button></div>`}`;
     const go=$("#vnGo");if(!go)return;
     go.onclick=()=>{
