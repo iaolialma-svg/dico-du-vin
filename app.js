@@ -374,6 +374,8 @@ function renderCave(){
   $("#cvLieuxN").textContent=nl?pl(nl,"lieu","lieux"):"Aucun lieu pour l’instant";
   $("#cvConsoN").textContent=nc?pl(nc,"bouteille")+" sortie"+(nc>1?"s":""):"Aucune bouteille sortie";
   $("#cvOut").disabled=!n;
+  /* Import Viniou à usage unique (choix de l'utilisateur, 17 déc. 2026) : le bouton disparaît dès qu'un import a réussi. */
+  const ib=$("#cvImport");if(ib)ib.hidden=!st.ready||KC().vins.some(v=>v.viniouId);
   if(kst.view==="list")renderVinList();else renderStats();
 }
 
@@ -473,7 +475,7 @@ function vinDetail(id,refresh){
     ${kv("Date d’achat",esc(fdate(v.dateAchat)))}${kv("Lieu d’achat",esc(lab(ACH,v.lieuAchat)))}
     ${kv("Mes notes",esc(v.notes))}
   </dl>
-  ${so.length?`<h3 class="sec">Sorties</h3><div class="vis">${so.map(s=>`<div class="vi"><div class="hd"><span class="dt">${esc(fdate(s.date))}</span><span class="badge b-eff">${pl(+s.qte,"bouteille")}</span></div>${s.note?`<p>${esc(s.note)}</p>`:""}<div class="ops"><button class="btn danger sm" data-k="unout" data-s="${esc(s.id)}">Annuler cette sortie</button></div></div>`).join("")}</div>`:""}
+  ${so.length?`<h3 class="sec">Sorties</h3><div class="vis">${so.map(s=>`<div class="vi"><div class="hd"><span class="dt">${esc(fdate(s.date))}</span><span class="badge b-eff">${pl(+s.qte,"bouteille")}</span>${s.score!=null&&s.score!==""?`<span class="badge b-score">${esc(s.score)}/100</span>`:""}</div>${s.note?`<p>${esc(s.note)}</p>`:""}<div class="ops"><button class="btn danger sm" data-k="unout" data-s="${esc(s.id)}">Annuler cette sortie</button></div></div>`).join("")}</div>`:""}
   ${r?'<button class="btn" style="width:100%;margin-bottom:10px" data-k="out">Sortir une bouteille</button>':""}
   <div class="foot"><button class="btn ghost" data-k="edit">Modifier</button><button class="btn danger" data-k="del">Supprimer</button></div>`;
   if(refresh&&scrim.classList.contains("on")){const y=sheet.scrollTop;sheet.innerHTML='<div class="grab"></div>'+html;sheet.scrollTop=y}else{openSheet(html);sheet.scrollTop=0}
@@ -572,7 +574,8 @@ function outForm(v,fromPick){
   <form id="fOut" novalidate>
     <div class="two"><label class="f"><span>Date *</span><input type="date" name="date" value="${today()}"></label>
     <label class="f"><span>Nombre de bouteilles *</span><input type="number" name="qte" inputmode="numeric" min="1" max="${r}" value="1"></label></div>
-    <label class="f"><span>Note (facultatif)</span><textarea name="note" maxlength="2000" placeholder="Occasion, impression…"></textarea></label>
+    <label class="f"><span>Note sur 100 (facultatif)</span><input name="score" type="number" inputmode="numeric" min="0" max="100" placeholder="Ex. : 92"></label>
+    <label class="f"><span>Commentaire (facultatif)</span><textarea name="note" maxlength="2000" placeholder="Occasion, impression…"></textarea></label>
     <p class="err" id="fErr"></p>
     <div class="foot"><button type="button" class="btn ghost" data-k="${fromPick?"close":"back"}">Annuler</button><button class="btn" type="submit">Sortir</button></div>
   </form>`);
@@ -580,7 +583,9 @@ function outForm(v,fromPick){
   f.onsubmit=e=>{e.preventDefault();const err=$("#fErr"),q=Number(f.qte.value);
     if(!f.date.value){err.textContent="Indique la date.";return}
     if(!Number.isInteger(q)||q<1||q>reste(v)){err.textContent=`Indique un nombre entre 1 et ${reste(v)}.`;f.qte.focus();return}
-    const s={id:uid(),vinId:v.id,date:f.date.value,qte:q,note:f.note.value.trim(),createdAt:new Date().toISOString()};
+    const sc=f.score.value.trim();
+    if(sc&&!(/^\d{1,3}$/.test(sc)&&+sc<=100)){err.textContent="La note doit être un nombre entier de 0 à 100.";f.score.focus();return}
+    const s={id:uid(),vinId:v.id,date:f.date.value,qte:q,score:sc===""?null:+sc,note:f.note.value.trim(),createdAt:new Date().toISOString()};
     try{commitCave({...KC(),sorties:[...KC().sorties,s]});toast(q>1?q+" bouteilles sorties":"Bouteille sortie");vinDetail(v.id,true)}
     catch(x){err.textContent="L’enregistrement a échoué. Réessaie."}
   };
@@ -609,7 +614,7 @@ function consoSheet(){
   mode="conso";openId=null;
   const so=[...KC().sorties].filter(s=>vinById(s.vinId)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt)));
   const days=new Map();so.forEach(s=>{if(!days.has(s.date))days.set(s.date,[]);days.get(s.date).push(s)});
-  openSheet(head("Vins consommés")+(so.length?[...days].map(([d,l])=>`<div class="block"><h2>${esc(fdate(d))}</h2><div class="list">${l.map(s=>{const v=vinById(s.vinId);return`<button class="row" data-k="open" data-id="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([v.cuvee,pl(+s.qte,"bouteille")].filter(Boolean).join(" · "))}</span></span>${CHEV}</button>`}).join("")}</div></div>`).join(""):'<div class="empty">Aucune bouteille sortie pour l’instant.</div>'));
+  openSheet(head("Vins consommés")+(so.length?[...days].map(([d,l])=>`<div class="block"><h2>${esc(fdate(d))}</h2><div class="list">${l.map(s=>{const v=vinById(s.vinId);return`<button class="row" data-k="open" data-id="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([v.cuvee,pl(+s.qte,"bouteille"),s.score!=null&&s.score!==""?s.score+"/100":""].filter(Boolean).join(" · "))}</span></span>${CHEV}</button>`}).join("")}</div></div>`).join(""):'<div class="empty">Aucune bouteille sortie pour l’instant.</div>'));
 }
 
 /* Boutons des panneaux de la cave. Écouteur en phase de capture : il passe avant celui des domaines. */
@@ -733,6 +738,100 @@ function renderStats(){
   h+=`<div class="card"><h3>Mes dernières sorties</h3>${lastOut.length?`<div class="list flat">${lastOut.map(s=>li(vinById(s.vinId),s.date,+s.qte)).join("")}</div>`:'<p class="cs">Aucune sortie pour l’instant.</p>'}</div>`;
   box.innerHTML=h;
 }
+
+/* ---------- import d'un export Viniou (CSV « journal » : une ligne par entrée ou sortie) ----------
+   Règles validées par l'utilisateur le 17 déc. 2026 : voir CLAUDE.md section 5 quater.
+   Rien n'est enregistré avant la confirmation. Un vin déjà importé (même Identifiant Viniou) n'est pas recréé :
+   seuls ses mouvements nouveaux sont ajoutés. */
+function parseCSV(txt,sep){
+  txt=txt.replace(/^\uFEFF/,"");const rows=[];let row=[],f="",q=false;
+  for(let i=0;i<txt.length;i++){const c=txt[i];
+    if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=c;continue}
+    if(c==='"')q=true;else if(c===sep){row.push(f);f=""}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&txt[i+1]==="\n")i++;row.push(f);rows.push(row);row=[];f=""}
+    else f+=c}
+  if(f!==""||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()!==""));
+}
+const VN_COUL=t=>{const x=norm(t);return x.startsWith("rouge")?"rouge":x.startsWith("blanc")?"blanc":x.startsWith("rose")?"rose":x.includes("fferv")||x.includes("petill")?"effervescent":""};
+const VN_ACH=t=>{const x=norm(t);return x.includes("propri")||x.includes("domaine")?"domaine":x.includes("salon")?"salon":x.includes("internet")||x.includes("web")?"internet":x.includes("cavist")?"caviste":""};
+const VN_REG=t=>{const r=t.trim();return norm(r)==="languedoc"?"Languedoc-Roussillon":r};
+const vnDate=t=>{const m=String(t).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:""};
+function viniouPlan(txt){
+  const rows=parseCSV(txt,";");if(rows.length<2)return{err:"Le fichier est vide."};
+  const H=rows[0].map(h=>h.trim()),ix=n=>H.indexOf(n);
+  const need=["Date","Type","Quantité","Identifiant","Domaine ou Château"];
+  const miss=need.filter(n=>ix(n)<0);
+  if(miss.length)return{err:"Ce fichier ne ressemble pas à un export « journal » de Viniou (colonnes absentes : "+miss.join(", ")+")."};
+  const g=(r,n)=>{const i=ix(n);return i<0?"":String(r[i]??"").trim()};
+  const bad=[],by=new Map();
+  rows.slice(1).forEach((r,k)=>{
+    const id=g(r,"Identifiant"),type=norm(g(r,"Type")),date=vnDate(g(r,"Date")),qte=Number(g(r,"Quantité"));
+    if(!id||!date||!Number.isInteger(qte)||qte<1||(type!=="entree"&&type!=="sortie")){bad.push(k+2);return}
+    if(!by.has(id))by.set(id,[]);by.get(id).push({r,type,date,qte});
+  });
+  const C0=KC(),plan={nv:[],add:[],sorties:[],bad,skipped:0,multi:0};
+  for(const [id,mv] of by){
+    const ent=mv.filter(m=>m.type==="entree"),out=mv.filter(m=>m.type==="sortie");
+    // clé de chaque mouvement : identifiant + type + date + quantité + rang (pour deux lignes identiques)
+    const seen=new Map(),key=m=>{const b=[id,m.type,m.date,m.qte].join("|"),n=(seen.get(b)||0)+1;seen.set(b,n);return b+"|"+n};
+    mv.forEach(m=>m.key=key(m));
+    const ex=C0.vins.find(v=>v.viniouId===id),src=(ent[0]||out[0]).r;
+    const done=new Set([...(ex?.viniouCles||[]),...C0.sorties.filter(s=>s.viniouCle).map(s=>s.viniouCle)]);
+    const newEnt=ent.filter(m=>!done.has(m.key)),newOut=out.filter(m=>!done.has(m.key));
+    if(!newEnt.length&&!newOut.length){plan.skipped++;continue}
+    if(ent.length>1)plan.multi++;
+    let vin;
+    if(ex){vin={...ex,quantite:(+ex.quantite||0)+newEnt.reduce((a,m)=>a+m.qte,0),viniouCles:[...(ex.viniouCles||[]),...newEnt.map(m=>m.key)]};plan.add.push(vin)}
+    else{
+      const prix=numIn(g(src,"Prix Achat Unitaire (€)")),mil=g(src,"Année du Millésime"),chez=g(src,"Lieu Achat");
+      const dates=ent.map(m=>m.date).sort();
+      vin={id:uid(),viniouId:id,viniouCles:newEnt.map(m=>m.key),couleur:VN_COUL(g(src,"Couleur du Vin"))||(norm(g(src,"Type de Vin")).includes("fferv")?"effervescent":""),
+        pays:g(src,"Pays d'origine"),appellation:g(src,"Appellation"),region:VN_REG(g(src,"Région Viticole")),domaine:g(src,"Domaine ou Château"),cuvee:g(src,"Nom de la Cuvée"),
+        millesime:/^\d{4}$/.test(mil)?mil:"",degre:null,gamme:"",apogeeDe:"",apogeeA:"",cepages:[],quantite:newEnt.reduce((a,m)=>a+m.qte,0),lieuId:"",
+        notes:chez?"Acheté chez : "+chez:"",prix:prix==null||Number.isNaN(prix)?null:Math.round(prix*100)/100,dateAchat:dates[0]||"",lieuAchat:VN_ACH(g(src,"Type Achat")),
+        createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+      plan.nv.push(vin);
+    }
+    // sorties plus nombreuses que les entrées connues (vin acheté avant la période exportée) : on complète le stock pour ne pas passer sous zéro
+    const tot=sortis(ex||{id:"__"})+newOut.reduce((a,m)=>a+m.qte,0);
+    if(vin.quantite<tot)vin.quantite=tot;
+    newOut.forEach(m=>plan.sorties.push({id:uid(),vinId:vin.id,date:m.date,qte:m.qte,score:null,note:g(m.r,"Commentaire Sortie"),viniouCle:m.key,createdAt:new Date().toISOString()}));
+  }
+  plan.bouteilles=plan.nv.reduce((a,v)=>a+v.quantite,0)+plan.add.reduce((a,v)=>a+v.quantite-(+KC().vins.find(x=>x.id===v.id).quantite||0),0);
+  plan.sortis=plan.sorties.reduce((a,s)=>a+s.qte,0);
+  return plan;
+}
+function importSheet(){
+  mode="import";openId=null;
+  const lieux=[...KC().lieux].sort((a,b)=>coll(a.nom,b.nom));
+  openSheet(head("Importer depuis Viniou")+`
+  <div class="cbox" style="margin-bottom:14px"><p>Dans Viniou, exporte ton <b>journal</b> (fichier CSV), puis choisis-le ici. Rien n’est enregistré avant que tu confirmes.</p><p class="nr">Le degré, la gamme, l’apogée et les cépages ne sont pas dans l’export : tu pourras les compléter dans chaque fiche.</p></div>
+  <label class="f"><span>Fichier CSV</span><input type="file" id="vnFile"></label>
+  <div id="vnOut"></div>`);
+  $("#vnFile").onchange=async e=>{
+    const file=e.target.files[0],out=$("#vnOut");if(!file)return;
+    let txt;try{txt=await file.text()}catch(x){out.innerHTML='<p class="err">Impossible de lire ce fichier.</p>';return}
+    const p=viniouPlan(txt);
+    if(p.err){out.innerHTML=`<p class="err">${esc(p.err)}</p>`;return}
+    const nothing=!p.nv.length&&!p.add.length&&!p.sorties.length;
+    out.innerHTML=`<div class="kv"><div><dt>Vins nouveaux</dt><dd>${p.nv.length}</dd></div><div><dt>Vins déjà là, complétés</dt><dd>${p.add.length}</dd></div><div><dt>Bouteilles entrées</dt><dd>${p.bouteilles}</dd></div><div><dt>Bouteilles sorties</dt><dd>${p.sortis}</dd></div><div><dt>Déjà importés</dt><dd>${p.skipped}</dd></div></div>
+    ${p.bad.length?`<p class="nr">Ligne${p.bad.length>1?"s":""} ignorée${p.bad.length>1?"s":""} car incomplète${p.bad.length>1?"s":""} : ${p.bad.join(", ")}.</p>`:""}
+    ${p.multi?`<p class="nr">${pl(p.multi,"vin")} acheté${p.multi>1?"s":""} en plusieurs fois : la date d’achat retenue est la plus ancienne.</p>`:""}
+    ${nothing?'<p class="cs">Rien de nouveau dans ce fichier : tout est déjà dans ta cave.</p>':`
+    ${p.nv.length?`<label class="f"><span>Ranger les nouveaux vins dans</span><select id="vnLieu"><option value="">${lieux.length?"Aucun lieu pour l’instant":"Aucun lieu (crée-en dans « Mes lieux de stockage »)"}</option>${lieux.map(l=>`<option value="${esc(l.id)}">${esc(l.nom)}</option>`).join("")}</select></label>`:""}
+    <h3 class="sec">Aperçu</h3><div class="list" style="margin-bottom:14px">${[...p.nv,...p.add].slice(0,8).map(v=>`<div class="row"><span class="cdot ${esc(v.couleur)}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([v.cuvee,v.region].filter(Boolean).join(" · "))}</span></span></div>`).join("")}${p.nv.length+p.add.length>8?`<div class="row"><span class="nm sub">… et ${p.nv.length+p.add.length-8} autres</span></div>`:""}</div>
+    <div class="foot"><button type="button" class="btn ghost" data-k="close">Annuler</button><button type="button" class="btn" id="vnGo">Importer</button></div>`}`;
+    const go=$("#vnGo");if(!go)return;
+    go.onclick=()=>{
+      const lieu=$("#vnLieu")?.value||"";p.nv.forEach(v=>v.lieuId=lieu);
+      const c=KC(),vins=c.vins.map(v=>p.add.find(a=>a.id===v.id)||v).concat(p.nv);
+      try{commitCave({...c,vins,sorties:[...c.sorties,...p.sorties]});closeSheet();toast(`Import terminé : ${pl(p.nv.length,"vin")} ajouté${p.nv.length>1?"s":""}`)}
+      catch(x){toast("L’enregistrement a échoué. Rien n’a été importé.")}
+    };
+  };
+}
+$("#cvImport").onclick=()=>importSheet();
 
 go(location.hash.slice(1)||"accueil");
 render();

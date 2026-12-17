@@ -170,3 +170,4 @@ button{cursor:pointer}
 .otitle{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px}.otitle span:not(.cdot){color:var(--mute);font-size:14px}.otitle .cdot{display:inline-block;margin-right:8px}
 .addl{display:flex;gap:8px;margin-bottom:12px}.addl input{flex:1;min-height:46px;border-radius:13px;border:1px solid var(--line);background:var(--card);padding:10px 12px;font-size:16px}
 [data-seg=coul] button{flex:1 1 40%}[data-seg=gam] button,[data-seg=ach] button{font-size:15px;padding:0 4px}
+.b-score{background:var(--gold)}
