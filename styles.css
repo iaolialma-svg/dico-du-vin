@@ -110,3 +110,17 @@ button{cursor:pointer}
 .toast.on{opacity:1}
 .ver{margin:18px 2px 0;font-size:12px;color:var(--mute)}.ver:empty{display:none}
 .sugs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-6px 2px 14px}.sugl{font-size:13px;color:var(--mute);font-weight:700;margin-right:2px}.sug{min-height:36px;border-radius:99px;border:1px solid var(--line);background:var(--wine-soft);padding:0 12px;font-size:14px;font-weight:700}
+
+/* onglet Cépages */
+.cbar{display:flex;gap:10px;margin:12px 0 6px;align-items:center}.cbar .seg{flex:1}.cbar .btn{flex:none}
+.cnote{font-size:13px;color:var(--mute);margin:4px 2px 14px}.cnote:empty{display:none}
+.cdot{width:12px;height:12px;border-radius:50%;flex:none}.cdot.rouge{background:#b9667f}.cdot.blanc{background:#e3cf7a}
+.b-part{background:var(--gold);color:var(--ink)}
+.chead{display:flex;gap:8px;flex-wrap:wrap;margin:-6px 0 12px}
+.chip.rouge{background:var(--wine-soft)}.chip.blanc{background:var(--gold)}.chip.part{background:var(--sky)}.chead .chip{padding:3px 10px}
+.cbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.cbox p{margin:0 0 6px}.cbox p:last-child{margin-bottom:0}
+.cbox.surf b{font-size:14px;color:var(--mute)}.cbox .big{font-size:22px;font-weight:800;margin:2px 0 4px}.cbox .big span{font-size:15px;font-weight:600;color:var(--mute)}
+.src{font-size:12.5px;color:var(--mute);margin:6px 0 0}.src a{color:var(--wine);overflow-wrap:anywhere}
+.nr{color:var(--mute);font-style:italic;font-size:14px}
+.cul{margin:0;padding-left:1.1em}.cul li{margin-bottom:6px}

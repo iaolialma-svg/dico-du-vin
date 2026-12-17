@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mon Dico du Vin</title>
-<meta name="description" content="Carnet de vin personnel : domaines, visites, et bientôt cépages, millésimes et dégustation.">
+<meta name="description" content="Carnet de vin personnel : domaines, visites, cépages, et bientôt millésimes et dégustation.">
 <meta name="theme-color" content="#fbf6f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1b1418" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -34,9 +34,8 @@
       <b>Mes domaines</b><span id="tileCount">—</span>
     </button>
     <button class="tile t2" data-go="cepages">
-      <span class="soon">Bientôt</span>
       <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="#8fb98f"><circle cx="24" cy="26" r="7"/><circle cx="38" cy="26" r="7"/><circle cx="31" cy="37" r="7"/><circle cx="17" cy="37" r="6"/><circle cx="45" cy="37" r="6"/><circle cx="24" cy="48" r="6"/><circle cx="38" cy="48" r="6"/><circle cx="31" cy="58" r="5"/></g><path d="M31 19c0-6 3-10 9-12" stroke="#6f8f6f" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
-      <b>Les cépages</b><span>Fiches par cépage</span>
+      <b>Les cépages</b><span id="cepCount">Fiches par cépage</span>
     </button>
     <button class="tile t3" data-go="millesimes">
       <span class="soon">Bientôt</span>
@@ -64,7 +63,15 @@
   <div id="domList"></div>
 </section>
 
-<section class="view wrap" id="v-cepages"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--sage)"/><g fill="#8fb98f"><circle cx="26" cy="26" r="6"/><circle cx="38" cy="26" r="6"/><circle cx="32" cy="36" r="6"/><circle cx="26" cy="46" r="5"/><circle cx="38" cy="46" r="5"/></g></svg><h2>Les cépages</h2><p>Cet onglet sera construit à la prochaine étape.</p></div></section>
+<section class="view wrap" id="v-cepages">
+  <input class="search" id="cq" type="search" placeholder="Rechercher un cépage, une région…" autocomplete="off" aria-label="Rechercher un cépage">
+  <div class="cbar">
+    <div class="seg" id="csort" role="group" aria-label="Ordre de la liste"><button aria-pressed="true" data-s="surface">Par surface</button><button aria-pressed="false" data-s="az">A → Z</button></div>
+    <button class="btn ghost" id="cinfo">Repères</button>
+  </div>
+  <p class="cnote" id="cnote"></p>
+  <div id="cepList"></div>
+</section>
 <section class="view wrap" id="v-millesimes"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--gold)"/><rect x="17" y="19" width="30" height="27" rx="4" fill="var(--card)" stroke="#c9a54c" stroke-width="2.5"/><path d="M17 27h30" stroke="#c9a54c" stroke-width="2.5"/></svg><h2>Les millésimes</h2><p>Cet onglet sera construit à la prochaine étape.</p></div></section>
 <section class="view wrap" id="v-degustation"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--lav)"/><path d="M24 14h16l-1.4 12a6.6 6.6 0 0 1-13.2 0z" fill="#b9a6dd"/><path d="M32 33v13M26 48h12" stroke="#9c86c4" stroke-width="2.5" stroke-linecap="round"/></svg><h2>La dégustation</h2><p>Cet onglet sera construit à la prochaine étape.</p></div></section>
 </main>
@@ -81,6 +88,7 @@
 <div class="scrim" id="cfm"><div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="cfmT"><div class="grab"></div><h2 id="cfmT" style="font-size:20px;font-weight:800;margin-bottom:8px"></h2><p id="cfmP" style="color:var(--mute);margin:0 0 16px"></p><div class="foot"><button class="btn ghost" id="cfmNo">Annuler</button><button class="btn" id="cfmYes" style="background:#c0475f;color:#fff">Supprimer</button></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 
+<script src="./cepages.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>

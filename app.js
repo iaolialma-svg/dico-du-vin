@@ -270,6 +270,65 @@ $("#copyJson").onclick=async()=>{
   try{await navigator.clipboard.writeText(data);toast("Données copiées : colle-les dans une note ou un mail")}catch(x){toast("Copie refusée par le navigateur")}
 };
 
+
+/* ---------- onglet Cépages (données dans cepages.js) ----------
+   Textes de la fiche Word repris tels quels. Une rubrique sans source vérifiée affiche « Je ne sais pas ». */
+const cst={q:"",sort:"surface"};
+const fha=n=>n.toLocaleString("fr-FR")+" ha";
+const NR='<p class="nr">Je ne sais pas : aucune source vérifiée pour cette rubrique.</p>';
+const srcLine=s=>s?`<p class="src">Source : ${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.src)}</a>`:esc(s.src)}</p>`:"";
+const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function cepSort(a,b){
+  if(cst.sort==="surface"){const x=a.surface?a.surface.ha:-1,y=b.surface?b.surface.ha:-1;if(x!==y)return y-x}
+  return coll(a.nom,b.nom);
+}
+function renderCep(){
+  if(typeof CEPAGES==="undefined")return;
+  const nR=CEPAGES.filter(c=>c.couleur==="rouge").length,nB=CEPAGES.length-nR;
+  $("#cepCount").textContent=`${nR} rouges · ${nB} blancs`;
+  $("#cnote").textContent=cst.sort==="surface"?"Classés par surface plantée en France quand un chiffre sourcé existe. Les chiffres viennent de sources et d’années différentes (voir chaque fiche). Les cépages sans chiffre vérifié sont à la fin, par ordre alphabétique.":"";
+  const q=norm(cst.q.trim());
+  const ok=c=>!q||norm(c.nom).includes(q)||norm(c.regions).includes(q);
+  const row=c=>`<button class="row" data-cep="${esc(c.id)}"><span class="cdot ${c.couleur}"></span><span class="nm">${esc(c.nom)}<span class="sub">${c.surface?`${fha(c.surface.ha)} · ${c.surface.annee}${c.surface.ancien?" (chiffre ancien)":""}`:"Surface : je ne sais pas"}</span></span>${c.ajout?'<span class="badge b-part">Fiche partielle</span>':""}${CHEV}</button>`;
+  const html=[["rouge","Cépages rouges"],["blanc","Cépages blancs"]].map(([k,t])=>{
+    const l=CEPAGES.filter(c=>c.couleur===k&&ok(c)).sort(cepSort);
+    return l.length?`<div class="block"><h2><span class="cdot ${k}"></span>${t}<span class="n">${l.length}</span></h2><div class="list">${l.map(row).join("")}</div></div>`:"";
+  }).join("");
+  $("#cepList").innerHTML=html||`<div class="empty"><p>Aucun cépage ne correspond à « ${esc(cst.q)} ».</p></div>`;
+}
+function cepDetail(id){
+  const c=CEPAGES.find(x=>x.id===id);if(!c)return;
+  openId=null;mode="cep";
+  const sec=(t,v,s)=>`<h3 class="sec">${t}</h3><div class="cbox">${v?`<p>${esc(v)}</p>${srcLine(s)}`:NR}</div>`;
+  const s=c.surface;
+  const html=head(esc(c.nom))+
+  `<p class="chead"><span class="chip ${c.couleur}">${c.couleur==="rouge"?"Rouge":"Blanc"}</span>${c.ajout?'<span class="chip part">Fiche ajoutée, partielle</span>':""}</p>
+  <div class="cbox surf"><b>Surface plantée en France</b>${s?`<p class="big">${fha(s.ha)} <span>en ${s.annee}</span></p>${s.ancien?'<p class="nr">Chiffre ancien, d’une source secondaire.</p>':""}${srcLine(s)}`:'<p class="nr">Je ne sais pas : pas de chiffre vérifié sur une source primaire.</p>'}</div>
+  ${sec("Régions et appellations types",c.regions,c.regionsSrc)}
+  ${sec("Profil de structure",c.structure,c.structureSrc)}
+  ${sec("Arômes caractéristiques",c.aromes)}
+  ${sec("Effet de l’élevage et du temps",c.elevage)}
+  ${sec("Pièges de dégustation classiques",c.pieges)}
+  ${c.origine?sec("Origine",c.origine.texte,c.origine):""}
+  ${c.sourceTexte?`<p class="src" style="margin-top:14px">Textes des rubriques : ${esc(c.sourceTexte)}.</p>`:""}`;
+  openSheet(html);sheet.scrollTop=0;
+}
+function cepInfo(){
+  const I=CEP_INFO;mode="cep";openId=null;
+  const ul=a=>`<ul class="cul">${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  openSheet(head("Repères de dégustation")+
+  `<p class="src" style="margin:-6px 2px 12px">Textes repris de ta fiche Word.</p>
+  <h3 class="sec">Avertissement méthodologique</h3><div class="cbox">${ul(I.avert)}<p class="nr">Ajout de l’appli : les surfaces affichées dans les fiches viennent de FranceAgriMer (2024) ou de Plantgrape (2016-2018), avec la source sur chaque fiche.</p></div>
+  <h3 class="sec">Ce que l’élevage change</h3><div class="cbox"><p>${esc(I.elevageIntro)}</p>${ul(I.elevage)}</div>
+  <h3 class="sec">Les trois erreurs de raisonnement</h3><div class="cbox">${ul(I.erreurs)}</div>
+  <h3 class="sec">Limites et sources</h3><div class="cbox">${ul(I.limites)}${ul(I.refs)}<p>${esc(I.refsNote)}</p></div>`);
+}
+$("#cq").oninput=e=>{cst.q=e.target.value;renderCep()};
+$("#csort").onclick=e=>{const b=e.target.closest("button");if(!b)return;cst.sort=b.dataset.s;$("#csort").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderCep()};
+$("#cinfo").onclick=cepInfo;
+$("#cepList").addEventListener("click",e=>{const r=e.target.closest("[data-cep]");if(r)cepDetail(r.dataset.cep)});
+renderCep();
+
 go(location.hash.slice(1)||"accueil");
 render();
 boot();
