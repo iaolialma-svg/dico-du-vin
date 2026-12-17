@@ -374,8 +374,6 @@ function renderCave(){
   $("#cvLieuxN").textContent=nl?pl(nl,"lieu","lieux"):"Aucun lieu pour l’instant";
   $("#cvConsoN").textContent=nc?pl(nc,"bouteille")+" sortie"+(nc>1?"s":""):"Aucune bouteille sortie";
   $("#cvOut").disabled=!n;
-  /* Import Viniou à usage unique (choix de l'utilisateur, 17 déc. 2026) : le bouton disparaît dès qu'un import a réussi. */
-  const ib=$("#cvImport");if(ib)ib.hidden=!st.ready||KC().vins.some(v=>v.viniouId);
   if(kst.view==="list")renderVinList();else renderStats();
 }
 
