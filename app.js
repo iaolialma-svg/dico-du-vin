@@ -398,6 +398,8 @@ function gLabel(k,val){
   if(k==="gamme")return lab(GAM,val)||"Gamme non indiquée";
   if(k==="lieu")return lieuNom(val)||"Sans lieu de stockage";
   if(k==="cepage")return val;
+  if(k==="phase")return lab(PHASES,val);
+  if(k==="aboire")return val;
   return val;
 }
 function gOrder(k,a,b){
@@ -410,7 +412,14 @@ function gOrder(k,a,b){
 }
 const byName=(a,b)=>coll(a.appellation||"",b.appellation||"")||coll(a.cuvee||"",b.cuvee||"")||coll(a.domaine||"",b.domaine||"")||String(b.millesime||"").localeCompare(String(a.millesime||""));
 const byDom=(a,b)=>coll(a.domaine||"",b.domaine||"")||byName(a,b);
-function matchFilt(v){const f=kst.filt;if(!f)return true;if(f.k==="cepage")return(v.cepages||[]).some(c=>coll(c.nom,f.val)===0);return gKey(v,f.k)===f.val}
+/* Phase de vieillissement d'après l'apogée saisie et l'année en cours (règles de l'utilisateur, 20 déc. 2026).
+   Une seule borne saisie : « De » seule → jeunesse avant, apogée ensuite ; « À » seule → apogée jusqu'à, déclin après. */
+const YEAR=()=>new Date().getFullYear();
+function phase(v){const y=YEAR(),d=+v.apogeeDe||0,a=+v.apogeeA||0;if(!d&&!a)return"";if(d&&y<d)return"jeunesse";if(a&&y>a)return"declin";return"apogee"}
+const PHASES=[["jeunesse","Jeunesse"],["apogee","Apogée"],["declin","Déclin"],["","Apogée non renseignée"]];
+/* À boire dans les 2 ans : fin d'apogée cette année ou l'an prochain (les vins déjà en déclin sont comptés à part). */
+const aBoire=v=>{const a=+v.apogeeA||0,y=YEAR();return a>=y&&a<=y+1};
+function matchFilt(v){const f=kst.filt;if(!f)return true;if(f.k==="phase")return phase(v)===f.val;if(f.k==="aboire")return aBoire(v);if(f.k==="cepage")return(v.cepages||[]).some(c=>coll(c.nom,f.val)===0);return gKey(v,f.k)===f.val}
 function renderVinList(){
   const sel=$("#ksort");
   if(!sel.options.length)sel.innerHTML=SORTS.map(([k,t])=>`<option value="${k}">${t}</option>`).join("");
@@ -715,6 +724,12 @@ function renderStats(){
   if(!KC().vins.length){box.innerHTML=`<div class="empty"><p>Ajoute ton premier vin : les graphiques de ta cave apparaîtront ici.</p><button class="btn" data-k="add">Ajouter un vin</button></div>`;return}
   const d=series(kst.per),cnt=(keyf)=>{const m=new Map();V.forEach(v=>{const k=keyf(v);m.set(k,(m.get(k)||0)+reste(v))});return m};
   let h="";
+  if(n){
+    const pc=new Map();V.forEach(v=>{const p=phase(v);pc.set(p,(pc.get(p)||0)+reste(v))});
+    const ab=V.filter(aBoire),nab=ab.reduce((a,v)=>a+reste(v),0),y=YEAR();
+    h+=`<div class="card"><h3>Mes bouteilles par phase</h3><p class="cs">D’après l’apogée saisie et l’année ${y}</p><div class="phases">${PHASES.slice(0,3).map(([k,t])=>`<button class="ph ph-${k}" data-filt="${fdata("phase",k,"Phase")}"><b>${pc.get(k)||0}</b><span>${t}</span></button>`).join("")}</div>${pc.get("")?`<button class="trow" data-filt="${fdata("phase","","Phase")}"><span class="nm" style="font-weight:600;color:var(--mute)">${pl(pc.get(""),"bouteille")} sans apogée renseignée</span>${CHEV}</button>`:""}
+    <button class="aboire" data-filt="${fdata("aboire",`fin d’apogée en ${y} ou ${y+1}`,"À boire")}"><b>${nab}</b><span class="t">${nab>1?"bouteilles":"bouteille"} à boire dans les 2 ans<span class="sub">${ab.length?pl(ab.length,"vin")+" · fin d’apogée en "+y+" ou "+(y+1):"Aucun vin dont l’apogée finit en "+y+" ou "+(y+1)}</span></span>${CHEV}</button></div>`;
+  }
   h+=`<div class="card"><h3>Évolution de mon stock</h3><p class="cs">Bouteilles en cave à la fin de chaque période</p>${perSeg()}${lineChart(d)}</div>`;
   h+=`<div class="card"><h3>Entrées et sorties</h3><p class="cs">Bouteilles par ${kst.per==="1a"?"mois":"période"} · entrée = date d’achat (ou d’ajout dans l’appli)</p>${perSeg()}${barChart(d)}</div>`;
   if(n){

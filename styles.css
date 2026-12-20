@@ -171,3 +171,9 @@ button{cursor:pointer}
 .addl{display:flex;gap:8px;margin-bottom:12px}.addl input{flex:1;min-height:46px;border-radius:13px;border:1px solid var(--line);background:var(--card);padding:10px 12px;font-size:16px}
 [data-seg=coul] button{flex:1 1 40%}[data-seg=gam] button,[data-seg=ach] button{font-size:15px;padding:0 4px}
 .b-score{background:var(--gold)}
+.phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
+.ph{border:0;border-radius:14px;padding:12px 6px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+.ph b{font-size:26px;line-height:1.1}.ph span{font-size:13px;font-weight:800}
+.ph-jeunesse{background:var(--gold)}.ph-apogee{background:var(--sage)}.ph-declin{background:var(--wine-soft)}
+.aboire{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:14px;background:var(--sky);padding:12px 14px;margin-top:8px;text-align:left}
+.aboire b{font-size:28px;line-height:1;min-width:1.4ch}.aboire .t{flex:1;font-weight:800}.aboire .sub{display:block;font-size:13px;font-weight:600;color:var(--mute)}
