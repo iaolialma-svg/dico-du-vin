@@ -336,6 +336,81 @@ $("#cinfo").onclick=cepInfo;
 $("#cepList").addEventListener("click",e=>{const r=e.target.closest("[data-cep]");if(r)cepDetail(r.dataset.cep)});
 renderCep();
 
+/* ---------- onglet Millésimes (données dans millesimes.js) ----------
+   Une année = l’essentiel en haut, puis les régions. Un clic sur une région ouvre sa fiche. */
+const mst={an:null,sort:"groupe"};
+const MECH=["","Faible","Faible à passable","Passable","Passable à bon","Bon","Bon à excellent","Excellent","Excellent à exceptionnel","Exceptionnel"];
+const mNote=n=>String(n).replace(".",",");
+const mWord=n=>MECH[Math.round(n*2)-1]||"";
+const mPct=v=>{const p=Math.round((v[0]/v[1]-1)*100);return(p>0?"+":p<0?"−":"")+Math.abs(p)+" %"};
+const mHl=n=>(n>=1000?(n/1000).toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+" Mhl":(n*1000).toLocaleString("fr-FR")+" hl");
+const FIAB={forte:"Fiabilité forte",moyenne:"Fiabilité moyenne",faible:"Fiabilité faible",aucune:"Qualité inconnue"};
+const milAn=()=>typeof MILLESIMES==="undefined"?null:MILLESIMES.find(m=>m.annee===mst.an)||MILLESIMES[0];
+const mSrc=ids=>`<details class="msrc"><summary>Sources (${ids.length})</summary><ul>${ids.map(i=>MIL_SOURCES[i]).filter(Boolean).map(([t,u,k])=>`<li>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t)}<span>${esc(k)}</span></li>`).join("")}</ul></details>`;
+/* Pastilles de la liste : une par couleur, avec l’écart si la région a plusieurs notes. */
+function mBadges(r){
+  return["","rouge","blanc"].map(c=>{
+    const l=r.notes.filter(x=>x.c===c).map(x=>x.n);if(!l.length)return"";
+    const a=Math.min(...l),b=Math.max(...l),t=a===b?mNote(a):mNote(a)+"–"+mNote(b);
+    return`<span class="mb"><span class="cdot ${c||"tous"}"></span><span class="sr">${c==="rouge"?"Rouges":c==="blanc"?"Blancs":"Toutes couleurs"} : </span>${t}<span class="sr"> sur 5</span></span>`;
+  }).join("");
+}
+function renderMil(){
+  const m=milAn();if(!m)return;
+  $("#milCount").textContent=`${MILLESIMES.map(x=>x.annee).join(", ")} · ${m.regions.length} régions`;
+  $("#milYears").innerHTML=MILLESIMES.map(x=>`<button data-an="${x.annee}" aria-pressed="${x===m}">${x.annee}</button>`).join("")+MIL_A_VENIR.filter(y=>!MILLESIMES.some(x=>x.annee===y)).map(y=>`<button disabled aria-label="${y}, bientôt">${y}</button>`).join("");
+  const ul=a=>`<ul class="cul">${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  const row=r=>`<button class="row" data-mil="${esc(r.nom)}"><span class="dot" style="background:${rcol(r.nom)}"></span><span class="nm">${esc(r.nom)}<span class="sub">${esc(r.bref)}</span></span><span class="mbs">${mBadges(r)||'<span class="mnn">sans note</span>'}</span>${CHEV}</button>`;
+  const lists=mst.sort==="az"?`<div class="list">${[...m.regions].sort((a,b)=>coll(a.nom,b.nom)).map(row).join("")}</div>`:
+    MIL_GROUPES.map(([k,t])=>{const l=m.regions.filter(r=>r.groupe===k);return l.length?`<div class="block"><h2>${esc(t)}<span class="n">${l.length}</span></h2><div class="list">${l.map(row).join("")}</div></div>`:""}).join("");
+  $("#milBody").innerHTML=`<div class="mhero"><h2>${esc(m.titre)}</h2><p>${esc(m.resume)}</p><button class="mgo" id="milGo">Voir les ${m.regions.length} régions ›</button></div>
+  <div class="kpis mk">${m.reperes.map(k=>`<div class="kpi"><span>${esc(k.t)}</span><b>${esc(k.v)}</b><span>${esc(k.d)}</span></div>`).join("")}</div>
+  <div class="mbox ok"><h3>À privilégier</h3>${ul(m.privilegier)}</div>
+  <div class="mbox no"><h3>Prudence</h3>${ul(m.prudence)}</div>
+  <h3 class="sec" id="milReg">Région par région</h3>
+  <div class="seg" id="msort" role="group" aria-label="Ordre des régions"><button aria-pressed="${mst.sort==="groupe"}" data-s="groupe">Par réussite</button><button aria-pressed="${mst.sort==="az"}" data-s="az">A → Z</button></div>
+  <p class="cnote mleg"><span class="cdot rouge"></span>rouges<span class="cdot blanc"></span>blancs<span class="cdot tous"></span>toutes couleurs<span class="on5">note sur 5</span></p>
+  ${lists}
+  <h3 class="sec">La météo de l’année</h3>
+  <div class="cbox"><dl class="mtl">${m.climat.map(([t,x])=>`<div><dt>${esc(t)}</dt><dd>${esc(x)}</dd></div>`).join("")}</dl></div>
+  <button class="btn ghost" id="milInfo" style="width:100%;margin-top:18px">D’où viennent ces infos ?</button>
+  <p class="ver">Fiche mise à jour le ${esc(m.maj)}.</p>`;
+}
+function milRegion(nom){
+  const m=milAn(),r=m.regions.find(x=>x.nom===nom);if(!r)return;
+  openId=null;mode="mil";
+  const p=(t,v)=>v?`<h3 class="sec">${t}</h3><div class="cbox"><p>${esc(v)}</p></div>`:"";
+  const v=r.volume,bar=n=>`<span class="nb" aria-hidden="true"><i style="width:${n/5*100}%"></i></span>`;
+  openSheet(head(`${esc(r.nom)} <span class="man">${m.annee}</span>`)+
+  `<p class="chead"><span class="chip fi-${r.fiab}">${FIAB[r.fiab]}</span></p>
+  <p class="mess">${esc(r.essentiel)}</p>
+  ${r.notes.length?`<div class="cbox">${r.notes.map(x=>`<div class="mn"><div class="l"><span class="cdot ${x.c||"tous"}"></span><b>${esc(x.l)}</b><span class="w">${mWord(x.n)}</span></div>${bar(x.n)}<div class="v"><b>${mNote(x.n)}</b>/5<span>${x.n23!=null?`${m.annee-1} : ${mNote(x.n23)}`:""}</span></div></div>`).join("")}<p class="src">Barème : Wine Scholar Guild, Andrew Jefford.</p></div>`:'<div class="cbox"><p class="nr">Pas de note publiée trouvée pour cette région.</p></div>'}
+  ${r.vins.length?`<h3 class="sec">Les vins</h3><dl class="kv mkv">${r.vins.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>`:""}
+  ${p("Garde",r.garde)}
+  ${r.avis.length?`<h3 class="sec">Ce qu’en disent les critiques</h3><div class="list mav">${r.avis.map(([a,n,t,s])=>`<div><p class="h"><a href="${esc(MIL_SOURCES[s][1])}" target="_blank" rel="noopener">${esc(a)}</a><span>${esc(n)}</span></p><p>${esc(t)}</p></div>`).join("")}</div>`:""}
+  ${p("Où les sources se contredisent",r.desaccord)}
+  <h3 class="sec">Récolte</h3><div class="cbox">${v?`<p class="big">${mPct(v)} <span>par rapport à ${m.annee-1}</span></p><p class="src" style="margin:0 0 8px">${mHl(v[0])}, contre ${mHl(v[1])}.${r.volNote?" "+esc(r.volNote):""}</p>`:""}<p>${esc(r.recolte)}</p></div>
+  ${p("À l’achat",r.achat)}
+  ${p("Limite de cette fiche",r.limite)}
+  ${mSrc(r.src)}`);sheet.scrollTop=0;
+}
+function milInfo(){
+  const m=milAn();mode="mil";openId=null;
+  const ul=a=>`<ul class="cul">${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  const ids=[...new Set([...m.reperes.flatMap(k=>k.s),...m.climatSrc,...m.regions.flatMap(r=>r.src)])];
+  openSheet(head(`Sources ${m.annee}`)+`<h3 class="sec" style="margin-top:0">Comment lire les notes</h3><div class="cbox">${ul(m.methode)}</div>
+  <h3 class="sec">Ce que je n’ai pas pu vérifier</h3><div class="cbox">${ul(m.nonVerifie)}</div>${mSrc(ids)}`);sheet.scrollTop=0;
+}
+$("#milYears").onclick=e=>{const b=e.target.closest("[data-an]");if(b){mst.an=+b.dataset.an;renderMil()}};
+$("#milBody").addEventListener("click",e=>{
+  const r=e.target.closest("[data-mil]"),s=e.target.closest("#msort button");
+  if(r)milRegion(r.dataset.mil);
+  else if(s){mst.sort=s.dataset.s;renderMil();$(`#msort [data-s=${mst.sort}]`).focus({preventScroll:true})}
+  else if(e.target.closest("#milInfo"))milInfo();
+  else if(e.target.closest("#milGo"))$("#milReg").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});
+});
+renderMil();
+
 /* ---------- onglet Ma cave (cahier des charges du 17 déc. 2026) ----------
    Un « vin » = une référence achetée en N bouteilles (quantite). Une « sortie » = des bouteilles bues
    ou sorties à une date. Bouteilles en cave = quantite − sorties. Un vin sans bouteille restante

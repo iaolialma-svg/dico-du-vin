@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mon Dico du Vin</title>
-<meta name="description" content="Carnet de vin personnel : domaines, visites, cépages, cave, et bientôt millésimes et dégustation.">
+<meta name="description" content="Carnet de vin personnel : domaines, visites, cépages, millésimes, cave, et bientôt dégustation.">
 <meta name="theme-color" content="#fbf6f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1b1418" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -42,9 +42,8 @@
       <b>Les cépages</b><span id="cepCount">Fiches par cépage</span>
     </button>
     <button class="tile t3" data-go="millesimes">
-      <span class="soon">Bientôt</span>
-      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="14" width="44" height="40" rx="6" fill="var(--card)" stroke="#c9a54c" stroke-width="3"/><path d="M10 24h44" stroke="#c9a54c" stroke-width="3"/><path d="M20 9v9M44 9v9" stroke="#c9a54c" stroke-width="3" stroke-linecap="round"/><text x="32" y="45" text-anchor="middle" font-size="13" font-weight="800" fill="#a8873a" font-family="system-ui,-apple-system,sans-serif">2020</text></svg>
-      <b>Les millésimes</b><span>Années et régions</span>
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="14" width="44" height="40" rx="6" fill="var(--card)" stroke="#c9a54c" stroke-width="3"/><path d="M10 24h44" stroke="#c9a54c" stroke-width="3"/><path d="M20 9v9M44 9v9" stroke="#c9a54c" stroke-width="3" stroke-linecap="round"/><text x="32" y="45" text-anchor="middle" font-size="13" font-weight="800" fill="#a8873a" font-family="system-ui,-apple-system,sans-serif">2024</text></svg>
+      <b>Les millésimes</b><span id="milCount">Années et régions</span>
     </button>
     <button class="tile t4" data-go="degustation">
       <span class="soon">Bientôt</span>
@@ -76,7 +75,10 @@
   <p class="cnote" id="cnote"></p>
   <div id="cepList"></div>
 </section>
-<section class="view wrap" id="v-millesimes"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--gold)"/><rect x="17" y="19" width="30" height="27" rx="4" fill="var(--card)" stroke="#c9a54c" stroke-width="2.5"/><path d="M17 27h30" stroke="#c9a54c" stroke-width="2.5"/></svg><h2>Les millésimes</h2><p>Cet onglet sera construit à la prochaine étape.</p></div></section>
+<section class="view wrap" id="v-millesimes">
+  <div class="years" id="milYears" role="group" aria-label="Millésime"></div>
+  <div id="milBody"></div>
+</section>
 <section class="view wrap" id="v-degustation"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--lav)"/><path d="M24 14h16l-1.4 12a6.6 6.6 0 0 1-13.2 0z" fill="#b9a6dd"/><path d="M32 33v13M26 48h12" stroke="#9c86c4" stroke-width="2.5" stroke-linecap="round"/></svg><h2>La dégustation</h2><p>Cet onglet sera construit à la prochaine étape.</p></div></section>
 <section class="view wrap" id="v-cave">
   <div id="caveHome">
@@ -116,6 +118,7 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="./cepages.js"></script>
+<script src="./millesimes.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>
