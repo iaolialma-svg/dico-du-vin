@@ -210,3 +210,4 @@ button{cursor:pointer}
 .mav p{margin:0}.mav .h{display:flex;justify-content:space-between;gap:10px;font-weight:800;margin-bottom:2px}.mav a{color:var(--wine)}.mav .h span{flex:none}
 .msrc{margin:18px 2px 0}.msrc summary{min-height:44px;display:flex;align-items:center;font-weight:800;color:var(--wine);cursor:pointer}
 .msrc ul{margin:0;padding-left:1.1em;font-size:14px}.msrc li{margin-bottom:10px;overflow-wrap:anywhere}.msrc a{color:var(--wine)}.msrc li span{display:block;font-size:12.5px;color:var(--mute)}
+.mb.alt{color:var(--mute);font-size:13px}.mb.alt small{font-size:11px;margin-left:-4px}
