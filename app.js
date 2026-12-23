@@ -1201,7 +1201,9 @@ function dgCepages(){
   const z=$("#dgCep"),i=sheet.querySelector("[name=cepages]");if(!z||!i)return;
   const p=i.value.split(","),q=norm(p.pop().trim()),pris=p.map(x=>x.trim()),c=dg.couleur==="blanc"?"blanc":dg.couleur==="rouge"?"rouge":"";
   const L=typeof CEPAGES!=="undefined"?CEPAGES.map(x=>({n:cepCourt(x.nom),t:x.nom,c:x.couleur})):[];
-  for(const n of[...KC().vins.flatMap(v=>(v.cepages||[]).map(x=>x.nom||"")),...st.deg.flatMap(d=>String(d.cepages||"").replace(/\s*\([^)]*\)/g,"").split(","))].map(x=>cepCourt(x).trim()))if(n&&!L.some(x=>coll(x.n,n)===0))L.push({n,t:n,c:""});
+  // Un nom déjà saisi garde la couleur de son vin ; « Grenache » n'est pas répété à côté de « Grenache noir ».
+  const deja=[...KC().vins.flatMap(v=>(v.cepages||[]).map(x=>[x.nom,v.couleur])),...st.deg.flatMap(d=>String(d.cepages||"").replace(/\s*\([^)]*\)/g,"").split(",").map(n=>[n,d.couleur]))];
+  for(const[x,k]of deja){const n=cepCourt(String(x||"")).trim();if(n&&!L.some(y=>coll(y.n,n)===0||norm(y.n).startsWith(norm(n)+" ")))L.push({n,t:n,c:k==="blanc"||k==="rouge"?k:""})}
   const m=L.filter(x=>!pris.some(y=>coll(cepCourt(y),x.n)===0)&&(q?norm(x.t).includes(q):!c||!x.c||x.c===c)).sort((a,b)=>(q?norm(b.t).startsWith(q)-norm(a.t).startsWith(q):0)||coll(a.n,b.n));
   z.hidden=false;
   z.innerHTML=m.length?m.map(x=>`<button type="button" class="sug" data-dgcep="${esc(x.n)}">${esc(x.n)}</button>`).join(""):'<span class="sugl">Pas dans la liste : ton texte sera gardé tel quel.</span>';
