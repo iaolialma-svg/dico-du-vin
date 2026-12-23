@@ -2,7 +2,7 @@
 const REGIONS=["Alsace","Beaujolais","Bordeaux","Bourgogne","Champagne","Corse","Jura","Languedoc-Roussillon","Provence","Savoie","Vallée de la Loire","Vallée du Rhône"];
 const RCOL={"Alsace":"#e7efb8","Beaujolais":"#e3d4f2","Bordeaux":"#efc3cf","Bourgogne":"#f6d2dc","Champagne":"#f6e7b3","Corse":"#c9ecdf","Jura":"#f1e2b8","Languedoc-Roussillon":"#f8d6bf","Provence":"#dcd3f3","Savoie":"#cfe3f4","Vallée de la Loire":"#d3e9cf","Vallée du Rhône":"#f6cdb8"};
 const EXTRA=["#f3d3e6","#d5eef0","#ece0c9","#d8dcf3","#e2f0d0","#f5dccf"];
-const VIEWS={accueil:"Mon Dico du Vin",domaines:"Mes domaines",cepages:"Les cépages",millesimes:"Les millésimes",degustation:"La dégustation",cave:"Ma cave"};
+const VIEWS={accueil:"Mon Dico du Vin",domaines:"Mes domaines",cepages:"Les cépages",millesimes:"Les millésimes",degustation:"La dégustation",cave:"Ma cave",accords:"Accords mets-vins"};
 const STAR='<path d="M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z"/>';
 const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const XI='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
@@ -83,7 +83,7 @@ async function boot(){
     if(migrate(st.dom))store.write(st.dom,st.vis);
   }
   else{store.locked=true;banner(r.why==="acces"?"Le stockage de cet appareil est inaccessible : rien ne pourra être enregistré.":"Les données enregistrées sont illisibles. Par sécurité, l’appli ne modifiera rien tant que le problème n’est pas réglé.")}
-  st.ready=true;render();dgRafraichir();
+  st.ready=true;render();dgRafraichir();if(acCur)accView(acCur,true);
   try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
 }
 
@@ -95,6 +95,7 @@ function go(v,push=true){
   $("#title").textContent=VIEWS[v];
   if(v==="cave"&&kst.view!=="home")caveView("home");
   if(v==="degustation")degView("");
+  if(v==="accords")accView("");
   if(push&&location.hash!=="#"+v)history.replaceState(null,"","#"+v);
   window.scrollTo(0,0);
 }
@@ -569,6 +570,7 @@ function vinDetail(id,refresh){
   </dl>
   ${so.length?`<h3 class="sec">Sorties</h3><div class="vis">${so.map(s=>`<div class="vi"><div class="hd"><span class="dt">${esc(fdate(s.date))}</span><span class="badge b-eff">${pl(+s.qte,"bouteille")}</span>${s.score!=null&&s.score!==""?`<span class="badge b-score">${esc(s.score)}/100</span>`:""}</div>${s.note?`<p>${esc(s.note)}</p>`:""}<div class="ops"><button class="btn danger sm" data-k="unout" data-s="${esc(s.id)}">Annuler cette sortie</button></div></div>`).join("")}</div>`:""}
   ${r?'<button class="btn" style="width:100%;margin-bottom:10px" data-k="out">Sortir une bouteille</button>':""}
+  <button class="btn ghost" style="width:100%;margin-bottom:10px" data-ac-vin="${esc(v.id)}">Avec quel plat ?</button>
   <div class="foot"><button class="btn ghost" data-k="edit">Modifier</button><button class="btn danger" data-k="del">Supprimer</button></div>`;
   if(refresh&&scrim.classList.contains("on")){const y=sheet.scrollTop;sheet.innerHTML='<div class="grab"></div>'+html;sheet.scrollTop=y}else{openSheet(html);sheet.scrollTop=0}
 }
@@ -1538,6 +1540,154 @@ function nzClic(b){
   else if(k==="encore")nzDebut(T.k,T.k==="duo"?T.set:T.k==="melange"?T.par:undefined);
 }
 for(const z of[$("#degPage"),sheet])z.addEventListener("click",e=>{const b=e.target.closest("[data-nz]");if(b)nzClic(b)});
+
+/* ---------- onglet Accords mets-vins ---------- (données : accords.js ; CLAUDE.md, section 5 duodecies)
+   Trois rubriques demandées le 23 déc. 2026 : règles et saveurs, idées d'accords (du plat ou du vin), avec ma cave. */
+const ACC=[
+  {id:"regles",nom:"Les règles et les saveurs",desc:"Ce qui marche, et pourquoi",fond:"--gold",rendu:()=>acRegles(),
+   ico:'<path d="M16 5v22M10 27h12M6 10h20M6 10l-3 8a3.5 3.5 0 0 0 7 0zM26 10l-4 8a3.5 3.5 0 0 0 7 0z"/>'},
+  {id:"idees",nom:"Idées d’accords",desc:"Je pars d’un plat ou d’un vin",fond:"--peach",rendu:()=>acIdees(),
+   ico:'<path d="M7 4v6a3 3 0 0 0 6 0V4M10 4v24M17 4h9l-.8 7a3.7 3.7 0 0 1-7.4 0zM21.5 14.5V28M18 28h7"/>'},
+  {id:"cave",nom:"Avec ma cave",desc:"Quelle bouteille ouvrir, avec quel plat",fond:"--sky",rendu:()=>acCave(),
+   ico:'<path d="M13 28V15c0-2.5 2-3.5 2-6V4h3v5c0 2.5 2 3.5 2 6v13zM13 19h7"/>'}
+];
+let acCur="",acSens="plat",acQ="",acCaveSens="plat";
+const acStyle=k=>ACC_STYLES.find(s=>s[0]===k),acPlat=id=>ACC_PLATS.find(p=>p.id===id);
+const acOk=()=>typeof ACC_PLATS!=="undefined";
+function accView(id,surPlace){
+  acCur=id;const d=ACC.find(x=>x.id===id),home=$("#accHome"),page=$("#accPage");
+  home.hidden=!!d;page.hidden=!d;
+  if(!acOk()){home.hidden=false;page.hidden=true;home.innerHTML='<div class="empty"><p>Les données de cet onglet n’ont pas pu être chargées. Ferme puis rouvre l’appli.</p></div>';return}
+  if(d)page.innerHTML=`<button class="cvback" data-acc="">‹ Accords mets-vins</button><div class="dgh">${degIco(d)}<h2>${d.nom}</h2></div>${d.rendu()}`;
+  else home.innerHTML=`<div class="list">${ACC.map(x=>`<button class="row dgr" data-acc="${x.id}">${degIco(x)}<span class="nm">${x.nom}<span class="sub">${x.desc}</span></span>${CHEV}</button>`).join("")}</div>
+  <div class="block" style="margin-top:22px"><h2>Les grands classiques</h2><div class="list">${ACC_PLATS.filter(p=>p.c).map(acLigne).join("")}</div></div>
+  <div class="list"><button class="row" data-ac-info><span class="nm">Sources et limites<span class="sub">Ce qui est vérifié, ce qui ne l’est pas</span></span>${CHEV}</button></div>`;
+  if(!surPlace)window.scrollTo(0,0);
+}
+const acLigne=p=>`<button class="row" data-ac-plat="${p.id}"><span class="cdot ${acStyle(p.v[0][0])[2]}"></span><span class="nm">${p.nom}<span class="sub">${p.v[0][1]}</span></span>${CHEV}</button>`;
+const acSeg=(k,v,L)=>`<div class="seg" role="group" aria-label="Point de départ" style="margin-bottom:14px">${L.map(([x,t])=>`<button data-ac-${k}="${x}" aria-pressed="${v===x}">${t}</button>`).join("")}</div>`;
+const acPuces=ids=>`<div class="ac-p">${ids.map(acPlat).map(p=>`<button class="fchip" data-ac-plat="${p.id}">${p.nom}</button>`).join("")}</div>`;
+const acPreuve=k=>`<span class="badge ${ACC_PREUVE[k][1]}">${ACC_PREUVE[k][0]}</span>`;
+const acLien=k=>{const s=ACC_SRC[k];return`<a href="${esc(s[2])}" target="_blank" rel="noopener">${s[0]}</a>`};
+function acRegles(){
+  const tab=L=>`<div class="list">${L.map(([t,v,w,p])=>`<button class="row" data-ac-plat="${p}"><span class="nm">${t}<span class="ac-v">${v}</span><span class="sub">${w}</span></span>${CHEV}</button>`).join("")}</div>`;
+  return`<p class="art-i">Il n’y a pas d’accord parfait, seulement des mélanges qui aident ou gênent le vin.</p>
+  <div class="block"><h2>Ce que le plat fait au vin</h2>${ACC_SAVEURS.map(([s,e,c,x,f])=>`<div class="ac-s" style="background:var(${f})"><b>${s}</b><p>${e}</p><div><span><i>Choisis</i>${c}</span><span><i>Évite</i>${x}</span></div></div>`).join("")}</div>
+  <div class="block"><h2>Quel vin pour quel poisson ?</h2>${tab(ACC_POISSON)}</div>
+  <div class="block"><h2>Quel vin pour quelle viande ?</h2>${tab(ACC_VIANDE)}</div>
+  <div class="block"><h2>Les règles, et leur solidité<span class="n">${ACC_REGLES.length}</span></h2><div class="list">${ACC_REGLES.map(r=>`<button class="row" data-ac-regle="${r.id}"><span class="nm">${r.nom}<span class="sub">${r.fais}</span><span class="ac-b">${acPreuve(r.preuve)}</span></span>${CHEV}</button>`).join("")}</div></div>
+  <div class="list"><button class="row" data-ac-info><span class="nm">Sources et limites</span>${CHEV}</button></div>`;
+}
+const acNorm=t=>norm(t).replace(/œ/g,"oe").replace(/[’']/g," "); // « boeuf » trouve « bœuf »
+const acTrouve=()=>{const q=acNorm(acQ.trim());return ACC_PLATS.filter(p=>!q||acNorm(p.nom+" "+p.mots+" "+p.v.map(v=>v[1]+" "+(v[3]||"")).join(" ")).includes(q))};
+function acListePlats(){
+  const L=acTrouve();
+  if(!L.length)return`<div class="empty"><p>Aucun accord vérifié pour « ${esc(acQ)} ».</p><p>Essaie un mot plus général : poisson, agneau, fromage…</p></div>`;
+  return ACC_GROUPES.map(([k,t])=>{const l=L.filter(p=>p.g===k);return l.length?`<div class="block"><h2>${t}<span class="n">${l.length}</span></h2><div class="list">${l.map(acLigne).join("")}</div></div>`:""}).join("");
+}
+const acDeStyle=k=>ACC_PLATS.filter(p=>p.v.some(v=>v[0]===k));
+function acIdees(){
+  return acSeg("sens",acSens,[["plat","J’ai un plat"],["vin","J’ai un vin"]])+(acSens==="plat"
+  ?`<input class="search" id="acq" type="search" placeholder="Rechercher un plat ou un vin…" autocomplete="off" aria-label="Rechercher un accord" value="${esc(acQ)}"><div id="acList">${acListePlats()}</div>`
+  :`<div class="list">${ACC_STYLES.map(([k,n,c,r])=>`<button class="row" data-ac-style="${k}"><span class="cdot ${c}"></span><span class="nm">${n}<span class="sub">${r}</span></span><span class="badge b-qte">${pl(acDeStyle(k).length,"plat")}</span>${CHEV}</button>`).join("")}</div>`);
+}
+/* Style d'un vin de la cave : choix de l'utilisateur (v.styleAccord), sinon appellation, cuvée et cépages, sinon région et couleur.
+   sur = false : simple supposition, signalée à l'écran. */
+function acDuVin(v){
+  const ch=acStyle(v.styleAccord);if(ch&&(!v.couleur||ch[2]===v.couleur))return{k:v.styleAccord,sur:true,par:"choisi par toi"};
+  const app=norm([v.appellation,v.cuvee].join(" ")).replace(/’/g,"'"),cep=norm((v.cepages||[]).map(c=>c.nom).join(" "));
+  const mot=(t,m)=>new RegExp("(^|[^a-z])"+m.replace(/[ -]/g,"[ -]")+"($|[^a-z])").test(t);
+  for(const t of[app,cep])for(const[k,c,m]of ACC_APP){
+    if(c!==v.couleur)continue;
+    if(!m)return{k,sur:true,par:"d’après la couleur"};
+    if(m.split("|").some(x=>mot(t,x)))return{k,sur:true,par:t===app?"d’après l’appellation ou la cuvée":"d’après le cépage"};
+  }
+  const r=ACC_REG.find(x=>x[1]===v.couleur&&x[2]===v.region);
+  return r?{k:r[0],sur:false,par:"supposé d’après la région"}:null;
+}
+/* L'appellation du vin est-elle nommée par la source ? */
+const acNomme=(v,txt)=>{const a=norm(v.appellation).replace(/-/g," ").trim();return a.length>3&&(" "+norm(txt).replace(/[-,]/g," ")+" ").includes(" "+a+" ")};
+function acBouteilles(p){
+  const ph={apogee:0,"":1,jeunesse:2,declin:3};
+  return enCave().map(v=>{const s=acDuVin(v);if(!s)return null;const L=p.v.filter(x=>x[0]===s.k);if(!L.length)return null;
+    const n=L.find(x=>acNomme(v,x[1]));return{v,s,a:n||L[0],nomme:!!n,rang:p.v.findIndex(x=>x[0]===s.k)}}).filter(Boolean)
+    .sort((a,b)=>b.nomme-a.nomme||ph[phase(a.v)]-ph[phase(b.v)]||b.s.sur-a.s.sur||a.rang-b.rang||byName(a.v,b.v));
+}
+const acPhase=v=>({apogee:"À son apogée",jeunesse:"Encore jeune",declin:"Apogée dépassé : à boire vite","":""})[phase(v)];
+function acLigneVin(x){
+  const v=x.v,i=[x.nomme?"Appellation citée par la source":"Même famille : "+acStyle(x.s.k)[1].toLowerCase(),x.s.sur?"":"famille supposée",acPhase(v)].filter(Boolean).join(" · ");
+  return`<button class="row" data-ac-vin="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v)||"Vin sans nom")}<span class="sub">${esc([...vSub(v)].filter(Boolean).join(" · "))}</span><span class="sub">${i}</span></span>${CHEV}</button>`;
+}
+function acCave(){
+  const C=enCave();
+  if(!C.length)return`<div class="empty"><p>Ta cave est vide : ajoute tes bouteilles dans « Ma cave » pour voir les accords.</p><button class="btn" data-go="cave">Ouvrir Ma cave</button></div>`;
+  const seg=acSeg("csens",acCaveSens,[["plat","J’ai un plat"],["vin","J’ai une bouteille"]]);
+  if(acCaveSens==="vin"){
+    const L=[...C].sort(byName).map(v=>({v,s:acDuVin(v)}));
+    return seg+`<p class="cs">Touche une bouteille pour voir les plats qui lui vont.</p><div class="list">${L.map(({v,s})=>`<button class="row" data-ac-vin="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v)||"Vin sans nom")}<span class="sub">${esc([...vSub(v),s?acStyle(s.k)[1]+(s.sur?"":" (supposé)"):"Famille à choisir"].filter(Boolean).join(" · "))}</span></span>${CHEV}</button>`).join("")}</div>`;
+  }
+  const avec=ACC_PLATS.map(p=>({p,n:acBouteilles(p).length})),inc=C.filter(v=>!acDuVin(v)).length;
+  return seg+(inc?`<div class="mbox pai-k">${inc>1?`${inc} vins ne sont pas reconnus`:"1 vin n’est pas reconnu"} : ouvre « J’ai une bouteille » pour choisir ${inc>1?"leur":"sa"} famille.</div>`:"")
+  +ACC_GROUPES.map(([k,t])=>`<div class="block"><h2>${t}</h2><div class="list">${avec.filter(x=>x.p.g===k).map(({p,n})=>`<button class="row" data-ac-plat="${p.id}" data-cave="1"><span class="nm">${p.nom}</span><span class="badge ${n?"b-eff":"b-qte"}">${n?pl(n,"vin"):"Aucun"}</span>${CHEV}</button>`).join("")}</div></div>`).join("");
+}
+function acOuvre(html){mode="acc";openId=null;const on=scrim.classList.contains("on");if(on)sheet.innerHTML='<div class="grab"></div>'+html;else openSheet(html);sheet.scrollTop=0}
+function acPlatSheet(id,caveDabord){
+  const p=acPlat(id);if(!p)return;
+  const B=acBouteilles(p),r=ACC_REGLES.find(x=>x.id===p.regle);
+  const lies={poisson:["Quel vin pour quel poisson ?",ACC_POISSON],viande:["Quel vin pour quelle viande ?",ACC_VIANDE]}[p.regle];
+  const w=lies&&lies[1].find(x=>x[3]===p.id);
+  const ks=[...new Set(p.v.map(v=>v[0]))];
+  const vins=`<h3 class="sec">Vins conseillés</h3><div class="card ac-l">${ks.map(k=>{const s=acStyle(k);return`<div><h4><span class="cdot ${s[2]}"></span>${s[1]}</h4>${p.v.filter(v=>v[0]===k).map(v=>`<p><b>${v[1]}</b>${v[3]?`<span>${v[3]}</span>`:""}<small>${acLien(v[2])}</small></p>`).join("")}</div>`}).join("")}</div>`;
+  const cave=`<h3 class="sec">Dans ma cave</h3>${B.length?`<div class="list">${B.slice(0,caveDabord?99:5).map(acLigneVin).join("")}</div>${!caveDabord&&B.length>5?`<button class="btn ghost" style="width:100%;margin-top:10px" data-ac-plat="${p.id}" data-cave="1">Voir les ${B.length} vins</button>`:""}`:`<p class="cs">${enCave().length?"Aucune bouteille de ta cave n’est dans une famille conseillée.":"Ta cave est vide pour l’instant."}</p>`}`;
+  const why=r?`<div class="mbox pai-k"><h3>Pourquoi</h3>${r.pourquoi}<div style="margin-top:10px"><button class="fchip ac-w" data-ac-regle="${r.id}">Voir la règle</button></div></div>`:w?`<div class="mbox pai-k"><h3>Pourquoi</h3><b>${w[1]}.</b> ${w[2]}</div>`:lies?`<div class="mbox pai-k"><h3>Pourquoi</h3>${p.g==="mer"?"Plus le poisson est gras ou la sauce riche, plus le vin peut être ample. Plus la chair est délicate, plus il doit être vif et léger.":"Peu de gras : beaucoup de tanins dessécheraient la bouche."}</div>`:"";
+  acOuvre(head(p.nom)+(caveDabord?cave+vins+why:vins+why+cave));
+}
+function acStyleSheet(k){
+  const s=acStyle(k),L=acDeStyle(k);
+  acOuvre(head(s[1])+`<p class="chead"><span class="chip kc"><span class="cdot ${s[2]}"></span>${s[3]}</span></p>${acPlatsDe(L,k)}`);
+}
+/* Plats qui vont à une famille de vin ; les plats où l'appellation est nommée passent devant. */
+function acPlatsDe(L,k,v){
+  const x=L.map(p=>{const c=p.v.filter(y=>y[0]===k),n=v&&c.find(y=>acNomme(v,y[1]));return{p,a:n||c[0],n:!!n}});
+  const li=l=>`<div class="list">${l.map(({p,a})=>`<button class="row" data-ac-plat="${p.id}"><span class="nm">${p.nom}<span class="sub">${a[1]}${a[3]?" · "+a[3]:""}</span></span>${CHEV}</button>`).join("")}</div>`;
+  const N=x.filter(y=>y.n),R=x.filter(y=>!y.n);
+  return(N.length?`<h3 class="sec">Conseillés pour cette appellation</h3>${li(N)}`:"")+(R.length?`${N.length||v?`<h3 class="sec">Conseillés pour des vins de la même famille</h3>`:""}${ACC_GROUPES.map(([g,t])=>{const l=R.filter(y=>y.p.g===g);return l.length?`<div class="block"><h2>${t}</h2>${li(l)}</div>`:""}).join("")}`:"");
+}
+function acVinSheet(id){
+  const v=vinById(id);if(!v)return;const s=acDuVin(v);
+  const opts=ACC_STYLES.filter(x=>x[2]===v.couleur||!v.couleur);
+  acOuvre(head(esc(vTitle(v)||"Vin sans nom"))+`${vSub(v)[0]?`<p class="cs">${esc(vSub(v)[0])}</p>`:""}
+  <div class="card"><label class="ksort ac-k"><span>Famille</span><select id="acFam" data-id="${esc(v.id)}">${s?"":'<option value="">À choisir…</option>'}${opts.map(x=>`<option value="${x[0]}"${s&&s.k===x[0]?" selected":""}>${x[1]}</option>`).join("")}</select></label><p class="cs" style="margin:8px 0 0">${s?`Famille ${s.par}. Change-la si elle ne correspond pas à ce vin.`:"L’appli ne reconnaît pas ce vin. Choisis sa famille pour voir les plats."}${acPhase(v)?` ${acPhase(v)}.`:""}</p></div>
+  ${s?acPlatsDe(acDeStyle(s.k),s.k,v):""}
+  <button class="btn ghost" style="width:100%;margin-top:14px" data-ac-fiche="${esc(v.id)}">Voir la fiche du vin</button>`);
+}
+function acRegleSheet(id){
+  const r=ACC_REGLES.find(x=>x.id===id);if(!r)return;
+  acOuvre(head(r.nom)+`<p style="margin:0 0 12px">${acPreuve(r.preuve)}</p><div class="mbox ok"><h3>En pratique</h3>${r.fais}</div><div class="mbox pai-i"><h3>Pourquoi</h3>${r.pourquoi}</div>${r.limite?`<div class="mbox no"><h3>À nuancer</h3>${r.limite}</div>`:""}
+  <h3 class="sec">Exemples</h3>${acPuces(r.ex)}<p class="src">${r.src.length>1?"Sources":"Source"} : ${r.src.map(acLien).join(" · ")}</p>`);
+}
+function acInfo(){
+  acOuvre(head("Sources et limites")+`<h3 class="sec">À savoir</h3><div class="cbox"><ul class="cul">${ACC_NV.map(x=>`<li>${x}</li>`).join("")}</ul></div>
+  <h3 class="sec">Solidité des règles</h3><div class="cbox"><p>${acPreuve("modere")} Étude chez des dégustateurs.</p><p>${acPreuve("labo")} Observé en solution ou sur des cellules, pas à table.</p><p>${acPreuve("usage")} Conseil partagé, sans démonstration trouvée.</p></div>
+  <h3 class="sec">Sources consultées le 23 décembre 2026</h3><div class="cbox"><ul class="cul">${Object.keys(ACC_SRC).map(k=>`<li>${acLien(k).replace("<a ",'<a style="color:var(--wine);font-weight:700" ')}<br>${ACC_SRC[k][1]}</li>`).join("")}</ul></div>`);
+}
+for(const z of[$("#v-accords"),sheet])z.addEventListener("click",e=>{
+  const q=s=>e.target.closest(s);let b;
+  if(b=q("[data-acc]"))accView(b.dataset.acc);
+  else if(b=q("[data-ac-sens]")){acSens=b.dataset.acSens;accView("idees",true)}
+  else if(b=q("[data-ac-csens]")){acCaveSens=b.dataset.acCsens;accView("cave",true)}
+  else if(b=q("[data-ac-plat]"))acPlatSheet(b.dataset.acPlat,!!b.dataset.cave);
+  else if(b=q("[data-ac-style]"))acStyleSheet(b.dataset.acStyle);
+  else if(b=q("[data-ac-vin]"))acVinSheet(b.dataset.acVin);
+  else if(b=q("[data-ac-regle]"))acRegleSheet(b.dataset.acRegle);
+  else if(b=q("[data-ac-info]"))acInfo();
+  else if(b=q("[data-ac-fiche]"))vinDetail(b.dataset.acFiche);
+});
+$("#v-accords").addEventListener("input",e=>{if(e.target.id==="acq"){acQ=e.target.value;$("#acList").innerHTML=acListePlats()}});
+sheet.addEventListener("change",e=>{
+  if(e.target.id!=="acFam"||!e.target.value)return;const id=e.target.dataset.id,k=e.target.value;
+  try{commitCave(withVins(a=>a.map(v=>v.id===id?{...v,styleAccord:k}:v)));toast("Famille enregistrée");acVinSheet(id);if(acCur)accView(acCur,true)}catch(x){toast("L’enregistrement a échoué.")}
+});
 
 go(location.hash.slice(1)||"accueil");
 render();
