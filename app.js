@@ -364,7 +364,8 @@ function renderMil(){
   $("#milCount").textContent=MILLESIMES.length>1?`${Math.min(...MILLESIMES.map(x=>x.annee))} à ${Math.max(...MILLESIMES.map(x=>x.annee))} · ${m.regions.length} régions`:`${m.annee} · ${m.regions.length} régions`;
   $("#milYears").innerHTML=MILLESIMES.map(x=>`<button data-an="${x.annee}" aria-pressed="${x===m}">${x.annee}</button>`).join("");
   const ul=a=>`<ul class="cul">${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
-  const row=r=>`<button class="row" data-mil="${esc(r.nom)}"><span class="dot" style="background:${rcol(r.nom)}"></span><span class="nm">${esc(r.nom)}<span class="sub">${esc(r.bref)}</span></span><span class="mbs">${mBadges(m.annee,r)||'<span class="mnn">sans note</span>'}</span>${CHEV}</button>`;
+  const sn=!m.regions.some(r=>mNotes(m.annee,r).length||r.alt); // année trop récente : aucune note nulle part
+  const row=r=>`<button class="row" data-mil="${esc(r.nom)}"><span class="dot" style="background:${rcol(r.nom)}"></span><span class="nm">${esc(r.nom)}<span class="sub">${esc(r.bref)}</span></span><span class="mbs">${mBadges(m.annee,r)||(sn?"":'<span class="mnn">sans note</span>')}</span>${CHEV}</button>`;
   const lists=mst.sort==="az"?`<div class="list">${[...m.regions].sort((a,b)=>coll(a.nom,b.nom)).map(row).join("")}</div>`:
     MIL_GROUPES.map(([k,t])=>{const l=m.regions.filter(r=>r.groupe===k);return l.length?`<div class="block"><h2>${esc(t)}<span class="n">${l.length}</span></h2><div class="list">${l.map(row).join("")}</div></div>`:""}).join("");
   $("#milBody").innerHTML=`<div class="mhero"><h2>${esc(m.titre)}</h2><p>${esc(m.resume)}</p><button class="mgo" id="milGo">Voir les ${m.regions.length} régions ›</button></div>
@@ -373,7 +374,7 @@ function renderMil(){
   <div class="mbox no"><h3>Prudence</h3>${ul(m.prudence)}</div>
   <h3 class="sec" id="milReg">Région par région</h3>
   <div class="seg" id="msort" role="group" aria-label="Ordre des régions"><button aria-pressed="${mst.sort==="groupe"}" data-s="groupe">Par réussite</button><button aria-pressed="${mst.sort==="az"}" data-s="az">A → Z</button></div>
-  <p class="cnote mleg"><span class="cdot rouge"></span>rouges<span class="cdot blanc"></span>blancs<span class="cdot tous"></span>toutes couleurs<span class="on5">note sur 5</span></p>${m.regions.some(r=>r.alt)?'<p class="cnote" style="margin-top:-8px">Notes sur 20 : iDealwine, un marchand, faute de note sur 5.</p>':""}
+  ${sn?'<p class="cnote">Pas encore de note sur 5 pour ce millésime.</p>':`<p class="cnote mleg"><span class="cdot rouge"></span>rouges<span class="cdot blanc"></span>blancs<span class="cdot tous"></span>toutes couleurs<span class="on5">note sur 5</span></p>`}${m.regions.some(r=>r.alt)?'<p class="cnote" style="margin-top:-8px">Notes sur 20 : iDealwine, un marchand, faute de note sur 5.</p>':""}
   ${lists}
   <h3 class="sec">La météo de l’année</h3>
   <div class="cbox"><dl class="mtl">${m.climat.map(([t,x])=>`<div><dt>${esc(t)}</dt><dd>${esc(x)}</dd></div>`).join("")}</dl></div>
@@ -386,9 +387,9 @@ function milRegion(nom){
   const p=(t,v)=>v?`<h3 class="sec">${t}</h3><div class="cbox"><p>${esc(v)}</p></div>`:"";
   const V=MIL_VOLUMES[r.nom]||{},v=V[m.annee]&&V[m.annee-1]?[V[m.annee],V[m.annee-1]]:null,vs=V[m.annee],N=mNotes(m.annee,r),vn=MIL_VOLNOTE[r.nom],bar=n=>`<span class="nb" aria-hidden="true"><i style="width:${n/5*100}%"></i></span>`;
   openSheet(head(`${esc(r.nom)} <span class="man">${m.annee}</span>`)+
-  `<p class="chead"><span class="chip fi-${r.fiab}">${FIAB[r.fiab]}</span></p>
+  `<p class="chead">${m.provisoire?'<span class="chip fi-faible">Provisoire</span>':""}<span class="chip fi-${r.fiab}">${FIAB[r.fiab]}</span></p>
   <p class="mess">${esc(r.essentiel)}</p>
-  ${N.length?`<div class="cbox">${N.map(x=>`<div class="mn"><div class="l"><span class="cdot ${x.c||"tous"}"></span><b>${esc(x.l)}</b><span class="w">${mWord(x.n)}</span></div>${bar(x.n)}<div class="v"><b>${mNote(x.n)}</b>/5<span>${x.prec!=null?`${m.annee-1} : ${mNote(x.prec)}`:""}</span></div></div>`).join("")}<p class="src">Barème : Wine Scholar Guild, Andrew Jefford.</p></div>`:`<div class="cbox"><p class="nr">Pas de note sur 5 pour cette région.${r.alt?" La note sur 20 d’iDealwine, un marchand, est plus bas.":""}</p></div>`}
+  ${N.length?`<div class="cbox">${N.map(x=>`<div class="mn"><div class="l"><span class="cdot ${x.c||"tous"}"></span><b>${esc(x.l)}</b><span class="w">${mWord(x.n)}</span></div>${bar(x.n)}<div class="v"><b>${mNote(x.n)}</b>/5<span>${x.prec!=null?`${m.annee-1} : ${mNote(x.prec)}`:""}</span></div></div>`).join("")}<p class="src">Barème : Wine Scholar Guild, Andrew Jefford.</p></div>`:`<div class="cbox"><p class="nr">${m.regions.some(x=>mNotes(m.annee,x).length)?"Pas de note sur 5 pour cette région.":"Pas encore de note sur 5 pour ce millésime."}${r.alt?" La note sur 20 d’iDealwine, un marchand, est plus bas.":""}</p></div>`}
   ${r.vins.length?`<h3 class="sec">Les vins</h3><dl class="kv mkv">${r.vins.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>`:""}
   ${p("Garde",r.garde)}
   ${r.avis.length?`<h3 class="sec">${r.avis.some(a=>!/marchand/.test(a[0]))?"Ce qu’en disent les critiques":"Ce qu’en dit un marchand"}</h3><div class="list mav">${r.avis.map(([a,n,t,s])=>`<div><p class="h"><a href="${esc(MIL_SOURCES[s][1])}" target="_blank" rel="noopener">${esc(a)}</a><span>${esc(n)}</span></p><p>${esc(t)}</p></div>`).join("")}</div>`:""}
