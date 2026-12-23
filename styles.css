@@ -3,8 +3,7 @@
    PICTURE: les quatre onglets en tuiles illustrées à l'accueil ; la liste par région dans Domaines
    COLOUR and TYPE: fond rose très pâle, encre prune, accents pastel par région ; police système
    LAYOUT: une colonne mobile, barre d'onglets fixe en bas, fiches en panneau glissant */
-:root{color-scheme:light dark;--bg:#fbf6f8;--card:#ffffff;--ink:#2e1f29;--mute:#7d6a75;--line:#efe2e8;--wine:#b9667f;--wine-soft:#f6dfe6;--sage:#dcebdc;--gold:#f7ecc8;--sky:#dbe8f6;--lav:#e8e0f5;--star:#d9a441;--onw:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#1b1418;--card:#271d23;--ink:#f3e8ee;--mute:#b8a5b0;--line:#3a2c34;--wine:#e3a3b6;--wine-soft:#4a2f3a;--sage:#2d3d30;--gold:#4a4128;--sky:#26364a;--lav:#352c48;--star:#f0c76a;--onw:#2e1f29}}
+:root{color-scheme:light;--bg:#fbf6f8;--card:#ffffff;--ink:#2e1f29;--mute:#7d6a75;--line:#efe2e8;--wine:#b9667f;--wine-soft:#f6dfe6;--sage:#dcebdc;--gold:#f7ecc8;--sky:#dbe8f6;--lav:#e8e0f5;--star:#d9a441;--onw:#fff}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -185,7 +184,7 @@ button{cursor:pointer}
 .years button:disabled{background:none;border-style:dashed;color:var(--mute);opacity:.7;cursor:default}
 .mhero{background:var(--gold);border-radius:22px;padding:16px 18px 18px}
 .mgo{border:0;background:none;padding:0;min-height:44px;margin:6px 0 -10px;font-weight:800;color:var(--wine)}
-@media (prefers-color-scheme:light){.mgo{color:#8f4058}}
+.mgo{color:#8f4058}
 #milReg{scroll-margin-top:calc(env(safe-area-inset-top) + 72px)}
 .mkv>div{display:block}.mkv dt{width:auto;margin-bottom:2px}
 .mnn{font-size:13px;color:var(--mute);font-weight:600}
