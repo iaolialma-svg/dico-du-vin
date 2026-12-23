@@ -8,7 +8,7 @@ const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9
 const XI='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const LSK="dicoVin.v1";
 
-const st={dom:[],vis:[],deg:[],cave:{vins:[],sorties:[],lieux:[]},ready:false,q:""};
+const st={dom:[],vis:[],deg:[],nez:{f:{},conf:{}},cave:{vins:[],sorties:[],lieux:[]},ready:false,q:""};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>{try{return crypto.randomUUID()}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}};
@@ -24,7 +24,7 @@ const banner=m=>{$("#banner").textContent=m||""};
 
 /* ---------- stockage local (remplace claude.use("db") de la v1) ----------
    Tout reste sur l'appareil, dans localStorage sous la clé LSK.
-   Format enregistré : { schema:1, domaines:[...], visites:[...], cave:{vins,sorties,lieux}, degustations:[...] }
+   Format enregistré : { schema:1, domaines:[...], visites:[...], cave:{vins,sorties,lieux}, degustations:[...], nez:{f,conf} }
    (cave ajoutée le 17 déc. 2026 ; les autres clés déjà présentes sont conservées telles quelles.)
    On sait aussi relire l'ancien format de secours de la v1 : { dom:[...], vis:[...] }. */
 const store={
@@ -32,20 +32,20 @@ const store={
   read(){
     let raw=null;
     try{raw=localStorage.getItem(LSK)}catch(e){return{ok:false,why:"acces"}}
-    if(raw==null)return{ok:true,dom:[],vis:[],deg:[],cave:{vins:[],sorties:[],lieux:[]}};
+    if(raw==null)return{ok:true,dom:[],vis:[],deg:[],nez:null,cave:{vins:[],sorties:[],lieux:[]}};
     try{
       const j=JSON.parse(raw);
       const dom=Array.isArray(j.domaines)?j.domaines:Array.isArray(j.dom)?j.dom:[];
       const vis=Array.isArray(j.visites)?j.visites:Array.isArray(j.vis)?j.vis:[];
       const c=j.cave&&typeof j.cave==="object"?j.cave:{},arr=x=>Array.isArray(x)?x:[];
       if(j&&typeof j==="object"&&!Array.isArray(j))this.raw=j;
-      return{ok:true,dom,vis,deg:arr(j.degustations),cave:{vins:arr(c.vins),sorties:arr(c.sorties),lieux:arr(c.lieux)}};
+      return{ok:true,dom,vis,deg:arr(j.degustations),nez:j.nez,cave:{vins:arr(c.vins),sorties:arr(c.sorties),lieux:arr(c.lieux)}};
     }catch(e){return{ok:false,why:"illisible"}}
   },
   raw:null, // contenu lu au démarrage : ses autres clés sont recopiées à chaque enregistrement
   write(dom,vis,cave){
     if(this.locked)return false;
-    const o={...(this.raw||{}),schema:1,domaines:dom,visites:vis,cave:cave||st.cave,degustations:st.deg};delete o.dom;delete o.vis;
+    const o={...(this.raw||{}),schema:1,domaines:dom,visites:vis,cave:cave||st.cave,degustations:st.deg,nez:st.nez};delete o.dom;delete o.vis;
     try{localStorage.setItem(LSK,JSON.stringify(o));this.raw=o;return true}catch(e){return false}
   }
 };
@@ -79,7 +79,7 @@ function migrate(dom){
 async function boot(){
   const r=store.read();
   if(r.ok){
-    st.dom=r.dom;st.vis=r.vis;st.cave=r.cave;st.deg=r.deg;
+    st.dom=r.dom;st.vis=r.vis;st.cave=r.cave;st.deg=r.deg;st.nez=nzLire(r.nez);
     if(migrate(st.dom))store.write(st.dom,st.vis);
   }
   else{store.locked=true;banner(r.why==="acces"?"Le stockage de cet appareil est inaccessible : rien ne pourra être enregistré.":"Les données enregistrées sont illisibles. Par sécurité, l’appli ne modifiera rien tant que le problème n’est pas réglé.")}
@@ -274,7 +274,7 @@ $("#addDom").onclick=()=>domForm(null);
 $("#addVis").onclick=()=>visForm(null,null);
 $("#q").oninput=e=>{st.q=e.target.value;render()};
 $("#copyJson").onclick=async()=>{
-  const data=JSON.stringify({exporte:new Date().toISOString(),domaines:st.dom,visites:st.vis,cave:st.cave,degustations:st.deg},null,2);
+  const data=JSON.stringify({exporte:new Date().toISOString(),domaines:st.dom,visites:st.vis,cave:st.cave,degustations:st.deg,nez:st.nez},null,2);
   try{await navigator.clipboard.writeText(data);toast("Données copiées : colle-les dans une note ou un mail")}catch(x){toast("Copie refusée par le navigateur")}
 };
 
@@ -1301,7 +1301,9 @@ $("#degPage").addEventListener("click",e=>{
    Ajouter un exercice = ajouter une entrée dans EXOS, avec sa fonction `rendu`. */
 const EXOS=[
   {id:"paires",nom:"Les paires de dégustation",desc:"Comparer deux vins pour isoler une différence",fond:"--sage",rendu:()=>paiPage(),
-   ico:'<path d="M5 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM9.5 18v7M6.5 26h6M18 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM22.5 18v7M19.5 26h6"/>'}
+   ico:'<path d="M5 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM9.5 18v7M6.5 26h6M18 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM22.5 18v7M19.5 26h6"/>'},
+  {id:"nez",nom:"Entraîner son nez",desc:"Avec les 54 arômes du coffret Le Nez du Vin",fond:"--lav",rendu:()=>nzPage(),
+   ico:'<path d="M12 4h8v5h-8zM13 9v3c-2.5 1-4 2.5-4 5v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9c0-2.5-1.5-4-4-5V9M9 18h14M9 24h14"/>'}
 ];
 let exoCur="",paiFiltre="tout";
 const exoActif=()=>EXOS.find(x=>x.id===exoCur);
@@ -1356,6 +1358,186 @@ $("#degPage").addEventListener("click",e=>{
   else if(g)paiInfo(g.dataset.paiGo);
 });
 sheet.addEventListener("click",e=>{const p=e.target.closest("[data-pai]");if(p)paiDetail(+p.dataset.pai,true)});
+
+/* ---------- Exercice : entraîner son nez ---------- (données : nez.js)
+   Progression enregistrée dans st.nez = {f:{numéro:{b,du,ok,ko,mot}}, conf:{"1-2":fois}}.
+   b = réussites espacées (0 à 5), du = date de la prochaine révision. L'appli ne sait pas quel flacon est pris :
+   l'utilisateur répond d'abord, puis lit le numéro du flacon. */
+const NEZ_JOURS=[1,3,7,21,60];
+const nzA=n=>NEZ.find(a=>a[0]===n),nzNom=n=>nzA(n)[1];
+const nzJour=(d=0)=>{const x=new Date();x.setDate(x.getDate()+d);return`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`};
+const nzVus=()=>Object.keys(st.nez.f).map(Number).filter(nzA);
+const nzDus=()=>nzVus().filter(n=>st.nez.f[n].du<=nzJour());
+const nzLot=()=>NEZ_LOTS.findIndex(l=>l.some(n=>!st.nez.f[n]));
+const nzMelange=a=>{const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r};
+function nzLire(x){ // relit la progression enregistrée en écartant ce qui n'a pas la bonne forme
+  const f={},conf={},o=v=>v&&typeof v==="object"&&!Array.isArray(v)?v:{},nb=v=>Number.isInteger(v)&&v>0?v:0;
+  for(const[k,v]of Object.entries(o(o(x).f)))if(nzA(+k)&&v&&typeof v==="object")f[k]={b:Math.min(5,nb(v.b)),du:/^\d{4}-\d\d-\d\d$/.test(v.du)?v.du:nzJour(),ok:nb(v.ok),ko:nb(v.ko),mot:String(v.mot||"")};
+  for(const[k,v]of Object.entries(o(o(x).conf)))if(/^\d+-\d+$/.test(k)&&k.split("-").every(n=>nzA(+n))&&nb(v))conf[k]=nb(v);
+  return{f,conf};
+}
+function nzSave(nez){
+  const avant=st.nez;st.nez=nez;
+  if(!store.write(st.dom,st.vis)){st.nez=avant;toast("L’enregistrement a échoué");return false}
+  if(exoCur==="nez"&&degCur==="exercices")degView("exercices",true);
+  return true;
+}
+/* r : "ok", "famille" ou "ko". Une réussite ne compte que si la révision était due, pour ne pas gonfler les résultats le même jour. */
+function nzNote(n,r,pris){
+  const v=st.nez.f[n],conf={...st.nez.conf};if(!v)return;
+  const x={...v};
+  if(r==="ok"){x.ok++;if(v.du<=nzJour()){x.b=Math.min(5,v.b+1);x.du=nzJour(NEZ_JOURS[x.b-1])}}
+  else{x.ko++;if(r==="ko")x.b=0;x.du=nzJour(1)}
+  if(pris&&pris!==n){const k=[n,pris].sort((a,b)=>a-b).join("-");conf[k]=(conf[k]||0)+1}
+  nzSave({f:{...st.nez.f,[n]:x},conf});
+}
+const NEZ_EXOS=[
+  ["lot","Mémoriser un lot","Quatre arômes à la fois",0],
+  ["aveugle","Reconnaître à l’aveugle","Choisir le nom dans une liste",3],
+  ["intrus","Trouver l’intrus","Un arôme inconnu s’est glissé dans le lot",3],
+  ["libre","Nommer sans liste","Trouver le nom tout seul",3],
+  ["voisins","Séparer deux voisins","Citron ou pamplemousse ? Fraise ou framboise ?",0],
+  ["melange","Démêler un mélange","Deux arômes ensemble, puis trois",4],
+  ["vin","Du flacon au vin","Vérifier ses arômes dans un vrai verre",0]];
+const nzLigne=(k,t,s,n)=>`<button class="row" data-nz="${k}">${n?`<span class="pai-n">${n}</span>`:""}<span class="nm">${t}<span class="sub">${s}</span></span>${CHEV}</button>`;
+function nzPage(){
+  const vus=nzVus(),dus=nzDus(),acquis=vus.filter(n=>st.nez.f[n].b>=3).length,lot=nzLot();
+  const proch=vus.map(n=>st.nez.f[n].du).sort()[0];
+  const [k,t,s]=dus.length>=3?["aveugle","Réviser à l’aveugle",`${pl(dus.length,"arôme")} à revoir aujourd’hui.`]
+    :lot>=0?["lot",`Mémoriser le lot ${lot+1}`,vus.length?"Rien d’urgent à réviser : tu peux ajouter un lot, si le précédent est bien reconnu.":"Prends ton coffret et installe-toi au calme. Dix minutes suffisent."]
+    :["aveugle","Refaire un test",`Tu as vu les 54 arômes. Prochaine révision : ${fdate(proch)}.`];
+  return`<p class="art-i">Sept exercices avec ton coffret Le Nez du Vin, à faire dans l’ordre.</p>
+  <div class="card nz-a"><h3>Aujourd’hui</h3><p>${s}</p><button class="btn" data-nz="${k}">${t}</button>
+  <div class="nz-j" aria-hidden="true"><i style="width:${vus.length/54*100}%"></i><b style="width:${acquis/54*100}%"></b></div>
+  <p class="nz-n"><span>${pl(vus.length,"arôme")} sur 54 déjà ${vus.length>1?"mémorisés":"mémorisé"}</span><span>${acquis} bien acquis</span></p></div>
+  <div class="block"><h2>Les exercices</h2><div class="list">${NEZ_EXOS.map(([k,t,s],i)=>nzLigne(k,t,s,i+1)).join("")}</div></div>
+  <div class="list">${nzLigne("liste","Les 54 arômes","Ma progression, arôme par arôme")}${nzLigne("conseils","Rythme et conseils","À lire avant de commencer")}${nzLigne("sources","Sources et limites","Ce qui est prouvé, ce qui ne l’est pas")}</div>`;
+}
+const nzPuce=(n,x="")=>`<span class="nz-f" style="background:${NEZ_FAM[nzA(n)[2]][1]}">${n}</span>${x}`;
+const nzEtapes=L=>`<div class="card"><ol class="art-g">${L.map(([t,x])=>`<li><div><b>${t}</b><span>${x}</span></div></li>`).join("")}</ol></div>`;
+function nzOuvre(html){mode="nez";openId=null;openSheet(html);sheet.scrollTop=0}
+function nzLotSheet(i){
+  const L=NEZ_LOTS[i];
+  nzOuvre(head(`Mémoriser le lot ${i+1}`)+`<p class="src" style="margin:-6px 2px 12px">Sors les flacons ${L.join(", ")}. Lis d’abord le nom, puis sens le flacon.</p>
+  <div class="card nz-l">${L.map(n=>`<div>${nzPuce(n)}<div class="f"><b>${nzNom(n)}</b><span>${NEZ_FAM[nzA(n)[2]][0]}</span><input id="nzm${n}" data-nz-mot="${n}" maxlength="80" autocomplete="off" aria-label="${nzNom(n)} : ça me rappelle" placeholder="Ça me rappelle…" value="${esc(st.nez.f[n]?st.nez.f[n].mot:"")}"></div></div>`).join("")}</div>
+  ${nzEtapes([["Sens les flacons un par un","Dis le nom à voix haute en sentant."],["Écris un souvenir précis","« Confiture de mamie » marque plus que « sucré »."],["Refais le tour dans un autre ordre","Avant de sentir, essaie d’imaginer l’odeur."]])}
+  <div class="foot"><button class="btn" data-nz="appris" data-l="${i}">C’est mémorisé, je me teste</button></div>
+  <p class="nz-r"><button class="fchip" data-nz="lots">Choisir un autre lot</button></p>`);
+}
+function nzLots(){
+  nzOuvre(head("Choisir un lot")+`<div class="list">${NEZ_LOTS.map((L,i)=>`<button class="row" data-nz="lot" data-l="${i}"><span class="nm">Lot ${i+1}<span class="sub">${L.map(nzNom).join(", ")}</span></span>${L.every(n=>st.nez.f[n])?'<span class="badge b-eff">Vu</span>':""}${CHEV}</button>`).join("")}</div>`);
+}
+function nzListe(){
+  const e=n=>{const v=st.nez.f[n];return!v?"Pas encore vu":`${v.b>=3?"Bien acquis":v.b?`${pl(v.b,"réussite")} ${v.b>1?"espacées":"espacée"} sur 3`:"À revoir"} · ${v.ok} juste${v.ok>1?"s":""}, ${v.ko} raté${v.ko>1?"s":""}`};
+  const c=Object.entries(st.nez.conf).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  nzOuvre(head("Les 54 arômes")+(c.length?`<h3 class="sec">Ce que tu confonds</h3><div class="cbox"><ul class="cul">${c.map(([k,v])=>`<li>${k.split("-").map(n=>nzNom(+n)).join(" et ")} : ${v} fois</li>`).join("")}</ul></div>`:"")+
+  Object.entries(NEZ_FAM).map(([f,[t]])=>`<h3 class="sec">${t}</h3><div class="card nz-l nz-s">${NEZ.filter(a=>a[2]===f).map(([n,nom])=>`<div>${nzPuce(n)}<div><b>${nom}</b><span>${e(n)}</span>${st.nez.f[n]&&st.nez.f[n].mot?`<em>${esc(st.nez.f[n].mot)}</em>`:""}</div></div>`).join("")}</div>`).join("")
+  +(nzVus().length?`<div class="foot"><button class="btn danger" data-nz="zero">Remettre ma progression à zéro</button></div>`:""));
+}
+function nzVoisins(){
+  const conf=Object.entries(st.nez.conf).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k])=>k.split("-").map(Number));
+  const deja=new Set(conf.map(x=>x.join("-"))),li=L=>`<div class="list">${L.map(p=>`<button class="row" data-nz="duo" data-p="${p.join("-")}"><span class="nm">${p.map(nzNom).join(" ou ")}<span class="sub">Flacons ${p.join(" et ")}</span></span>${CHEV}</button>`).join("")}</div>`;
+  nzOuvre(head("Séparer deux voisins")+(conf.length?`<h3 class="sec">Tes confusions</h3>${li(conf)}<h3 class="sec">Autres voisins</h3>`:'<p class="src" style="margin:-6px 2px 12px">Choisis deux arômes de la même veine.</p>')+li(NEZ_VOISINS.filter(p=>!deja.has(p.join("-")))));
+}
+/* Séance de test : nzT = {k, set, choix, par (arômes par essai), essais, i, etape, rep, num, pris, res} */
+let nzT=null;
+function nzDebut(k,p){
+  const vus=nzVus(),min=(NEZ_EXOS.find(x=>x[0]===k)||[])[3]||0,titre=k==="duo"?"Séparer deux voisins":NEZ_EXOS.find(x=>x[0]===k)[1];
+  if(vus.length<min){nzOuvre(head(titre)+`<div class="mbox no"><h3>Il te faut d’abord un lot</h3>Cet exercice utilise des arômes que tu as déjà mémorisés.</div><div class="foot"><button class="btn" data-nz="lot">Mémoriser un lot</button></div>`);return}
+  const ordre=nzMelange(vus).sort((a,b)=>st.nez.f[a].du.localeCompare(st.nez.f[b].du)||st.nez.f[a].b-st.nez.f[b].b);
+  const T={k,titre,par:1,i:0,etape:"prep",rep:[],num:[],pris:[],res:[],intrus:k==="intrus",remise:k==="duo"||k==="melange"};
+  if(k==="duo"){T.set=p;T.essais=6}
+  else if(k==="melange"){T.par=p||2;T.set=ordre.sort((a,b)=>st.nez.f[b].b-st.nez.f[a].b).slice(0,T.par+2);T.essais=3}
+  else{T.set=ordre.slice(0,k==="aveugle"?6:5);T.essais=T.set.length+(T.intrus?1:0)}
+  // Dans « Reconnaître à l'aveugle », la liste contient aussi des noms absents : on ne peut pas répondre par élimination.
+  const fams=T.set.map(n=>nzA(n)[2]);
+  const pieges=k==="aveugle"?nzMelange(NEZ.map(a=>a[0]).filter(n=>!T.set.includes(n))).sort((a,b)=>fams.includes(nzA(b)[2])-fams.includes(nzA(a)[2])).slice(0,4):[];
+  T.choix=[...T.set,...pieges].sort((a,b)=>coll(nzNom(a),nzNom(b)));T.set=[...T.set].sort((a,b)=>a-b);
+  nzT=T;nzTest();
+}
+const nzNb=["zéro","un","deux","trois"];
+function nzTest(){
+  const T=nzT;if(!T)return;let h=head(T.titre);
+  if(T.etape==="prep"){
+    const L=[[`Sors les flacons ${T.set.join(", ")}`,T.k==="duo"?"Sens-les une fois en lisant leur nom, puis referme-les.":"Ne les sens pas encore."]];
+    if(T.intrus)L.push(["Ajoute un flacon pris au hasard","Un flacon que tu n’as pas encore mémorisé. Ne regarde pas son numéro."]);
+    L.push(["Mélange-les sans regarder les numéros","Le plus sûr : quelqu’un d’autre te les tend."]);
+    if(T.par>1)L.push([`Prends-en ${nzNb[T.par]} à chaque essai`,"Ouvre-les et tiens-les côte à côte sous ton nez. Ne verse jamais un flacon dans un autre."]);
+    h+=`${nzEtapes(L)}${T.k==="melange"?`<div class="seg" role="group" aria-label="Nombre d’arômes mêlés" style="margin-bottom:14px">${[2,3].map(n=>`<button data-nz="par" data-n="${n}" aria-pressed="${T.par===n}"${nzVus().length<n+2?" disabled":""}>${n} arômes</button>`).join("")}</div>`:""}
+    <div class="foot"><button class="btn" data-nz="go">C’est prêt</button></div>`;
+  }else if(T.etape==="fin"){
+    const ok=T.res.filter(r=>r.ok).length,rates=T.res.filter(r=>!r.ok);
+    h+=`<div class="card nz-z"><b>${ok} sur ${T.res.length}</b><span>${ok===T.res.length?"Tout est juste.":"Les arômes ratés sont à sentir de nouveau, avec leur nom."}</span></div>
+    ${rates.length?`<h3 class="sec">À reprendre</h3><div class="cbox"><ul class="cul">${rates.map(r=>`<li>${r.txt}</li>`).join("")}</ul></div>`:""}
+    ${T.remise?'<p class="src" style="margin:12px 2px">Cet exercice ne change pas tes dates de révision.</p>':""}
+    <div class="foot"><button class="btn ghost" data-nz="encore">Recommencer</button><button class="btn" data-act="close">Terminer</button></div>`;
+  }else{
+    h+=`<p class="nz-e">${T.par>1?"Mélange":"Flacon"} ${T.i+1} sur ${T.essais}</p>`;
+    if(T.etape==="sens"){
+      if(T.k==="libre")h+=`<div class="mbox pai-i"><h3>Sens, puis dis un nom</h3>À voix haute, avant de regarder. Si rien ne vient, cherche d’abord la famille : fruit, fleur, végétal, épice, animal ou grillé.</div><div class="foot"><button class="btn" data-nz="ok">J’ai répondu</button></div>`;
+      else h+=`<h3 class="sec">${T.par>1?`Quels sont les ${nzNb[T.par]} arômes ?`:"Que sens-tu ?"}</h3><div class="nz-c">${T.choix.map(n=>`<button data-nz="rep" data-n="${n}" aria-pressed="${T.rep.includes(n)}">${nzNom(n)}</button>`).join("")}${T.intrus?`<button data-nz="rep" data-n="0" aria-pressed="${T.rep.includes(0)}">L’intrus</button>`:""}${T.par===1?`<button data-nz="rep" data-n="-1" aria-pressed="${T.rep.includes(-1)}">Je ne sais pas</button>`:""}</div>
+      <div class="foot"><button class="btn" data-nz="ok"${T.rep.length<T.par?" disabled":""}>Valider</button></div>`;
+    }else if(T.etape==="num"){
+      const reste=T.set.filter(n=>!T.pris.includes(n));
+      h+=`<h3 class="sec">${T.par>1?"Regarde les numéros des flacons":"Regarde le numéro du flacon"}</h3><div class="nz-c nz-g">${reste.map(n=>`<button data-nz="num" data-n="${n}" aria-pressed="${T.num.includes(n)}">${n}</button>`).join("")}${T.intrus&&!T.pris.includes(0)?`<button data-nz="num" data-n="0" aria-pressed="${T.num.includes(0)}">Un autre</button>`:""}</div>
+      <div class="foot"><button class="btn" data-nz="voir"${T.num.length<T.par?" disabled":""}>Voir la réponse</button></div>`;
+    }else if(T.etape==="juge"){
+      h+=`<div class="card nz-z"><span>Flacon ${T.num[0]}</span><b>${nzNom(T.num[0])}</b><span>${NEZ_FAM[nzA(T.num[0])[2]][0]}</span></div><h3 class="sec">Avais-tu trouvé ?</h3><div class="foot nz-3"><button class="btn ghost" data-nz="juge" data-r="ko">Non</button><button class="btn ghost" data-nz="juge" data-r="famille">La famille</button><button class="btn" data-nz="juge" data-r="ok">Oui</button></div>`;
+    }else{
+      const r=T.res[T.res.length-1],n=T.num[0],m=T.par===1&&n&&st.nez.f[n]?st.nez.f[n].mot:"";
+      h+=`<div class="mbox ${r.ok?"ok":"no"}" role="status"><h3>${r.ok?"C’est juste":"Ce n’est pas ça"}</h3>${r.txt}${m?`<br>Ton souvenir : ${esc(m)}`:""}</div>
+      <p class="src" style="margin:0 2px 14px">${r.ok?(T.intrus&&!n?"Sens-le encore et cherche sa famille, puis son nom avec son numéro dans « Les 54 arômes ».":"Referme le flacon et fais une pause à l’air neutre."):"Sens-le encore une fois en disant son nom."}${T.remise?" Remets ensuite les flacons avec les autres et mélange.":" Mets-le ensuite de côté."}</p>
+      <div class="foot"><button class="btn" data-nz="suite">${T.i+1<T.essais?"Suivant":"Voir le résultat"}</button></div>`;
+    }
+  }
+  nzOuvre(h);
+}
+function nzVerdict(){
+  const T=nzT,nom=n=>n>0?nzNom(n):n===0?"l’intrus":"rien";
+  if(T.par>1){
+    const bons=T.num.filter(n=>T.rep.includes(n)).length;
+    T.res.push({ok:bons===T.par,txt:`C’était ${T.num.map(nzNom).join(" + ")}. ${bons===T.par?"":`Tu avais ${bons} bonne${bons>1?"s":""} réponse${bons>1?"s":""} sur ${T.par}.`}`});
+  }else{
+    const n=T.num[0],r=T.rep[0],ok=n===r;
+    T.res.push({ok,txt:ok?(n?`${nzNom(n)}, flacon ${n}.`:"C’était bien l’intrus."):`C’était ${nom(n)}${n?`, flacon ${n}`:""}. ${r===-1?"Tu ne savais pas.":`Tu avais répondu ${nom(r)}.`}`});
+    if(!T.remise&&n)nzNote(n,ok?"ok":"ko",r>0?r:0);
+    else if(T.k==="duo"&&!ok&&r>0){const k=[n,r].sort((a,b)=>a-b).join("-");nzSave({...st.nez,conf:{...st.nez.conf,[k]:(st.nez.conf[k]||0)+1}})}
+  }
+  T.etape="res";
+}
+function nzClic(b){
+  const k=b.dataset.nz,n=+b.dataset.n,T=nzT;
+  if(k==="lot"){const l=nzLot();nzLotSheet(b.dataset.l?+b.dataset.l:l<0?0:l)}
+  else if(k==="lots")nzLots();
+  else if(k==="appris"){
+    const f={...st.nez.f};
+    for(const x of NEZ_LOTS[+b.dataset.l]){const mot=$("#nzm"+x).value.trim();f[x]=f[x]?{...f[x],mot}:{b:0,du:nzJour(),ok:0,ko:0,mot}}
+    if(nzSave({...st.nez,f}))nzDebut("aveugle");
+  }
+  else if(["aveugle","intrus","libre","melange"].includes(k))nzDebut(k);
+  else if(k==="par")nzDebut("melange",n);
+  else if(k==="voisins")nzVoisins();
+  else if(k==="duo")nzDebut("duo",b.dataset.p.split("-").map(Number));
+  else if(k==="vin")nzOuvre(head("Du flacon au vin")+`<p class="src" style="margin:-6px 2px 12px">Un verre de vin, ton coffret, et les arômes que tu connais déjà.</p>${nzEtapes(NEZ_VIN)}<div class="mbox pai-k"><h3>Pourquoi c’est le plus important</h3>Dans un vin, les odeurs sont mêlées et plus discrètes que dans un flacon. Cet exercice fait le pont entre les deux.</div>`);
+  else if(k==="liste")nzListe();
+  else if(k==="conseils")nzOuvre(head("Rythme et conseils")+nzEtapes(NEZ_CONSEILS));
+  else if(k==="sources"){const ul=a=>`<div class="cbox"><ul class="cul">${a.map(x=>`<li>${x}</li>`).join("")}</ul></div>`;
+    nzOuvre(head("Sources et limites")+`<h3 class="sec">La méthode de tes podcasts</h3>${ul(NEZ_AVIS)}<h3 class="sec">Ce qui n’est pas prouvé</h3>${ul(NEZ_NV)}<h3 class="sec">Sources consultées le 23 décembre 2026</h3>${ul(NEZ_SRC.map(([t,x,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--wine);font-weight:700">${t}</a><br>${x}`))}`)}
+  else if(k==="zero")confirmBox("Remettre à zéro ?","Tes résultats et tes souvenirs notés pour les 54 arômes seront effacés. Cette action est définitive.",()=>{if(nzSave({f:{},conf:{}})){closeSheet();toast("Progression remise à zéro")}});
+  else if(!T)return;
+  else if(k==="go"){T.etape="sens";nzTest()}
+  else if(k==="rep"||k==="num"){
+    const L=T[k];if(T.par===1)T[k]=[n];else T[k]=L.includes(n)?L.filter(x=>x!==n):L.length<T.par?[...L,n]:L;
+    sheet.querySelectorAll(`[data-nz=${k}]`).forEach(x=>x.setAttribute("aria-pressed",T[k].includes(+x.dataset.n)));
+    sheet.querySelector(k==="rep"?"[data-nz=ok]":"[data-nz=voir]").disabled=T[k].length<T.par;
+  }
+  else if(k==="ok"){T.etape="num";nzTest()}
+  else if(k==="voir"){if(T.k==="libre")T.etape="juge";else nzVerdict();nzTest()}
+  else if(k==="juge"){const r=b.dataset.r,x=T.num[0];T.res.push({ok:r==="ok",txt:`${nzNom(x)}, flacon ${x}.${r==="famille"?" Tu avais la bonne famille.":""}`});nzNote(x,r);T.etape="res";nzTest()}
+  else if(k==="suite"){if(!T.remise)T.pris.push(...T.num);T.rep=[];T.num=[];T.i++;T.etape=T.i<T.essais?"sens":"fin";nzTest()}
+  else if(k==="encore")nzDebut(T.k,T.k==="duo"?T.set:T.k==="melange"?T.par:undefined);
+}
+for(const z of[$("#degPage"),sheet])z.addEventListener("click",e=>{const b=e.target.closest("[data-nz]");if(b)nzClic(b)});
 
 go(location.hash.slice(1)||"accueil");
 render();
