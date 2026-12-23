@@ -327,3 +327,17 @@ button.dgc{min-height:44px}
 .ac-l>div{padding:12px 0 4px;border-top:1px solid var(--line)}.ac-l>div:first-child{border-top:0;padding-top:0}.ac-l h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px;font-weight:800;color:var(--mute)}
 .ac-l p{margin:0 0 10px}.ac-l p b,.ac-l p span,.ac-l p small{display:block}.ac-l p span{font-size:15px}.ac-l p small{font-size:12.5px;margin-top:1px}.ac-l p a{color:var(--wine)}
 .ac-k{margin:0}
+
+/* Terroirs */
+.ter-f,.ter-z{display:block;width:100%;height:auto}.ter-f{aspect-ratio:372/358}
+.ter-m{fill:#fdf9ee;stroke:#bfa9b3;stroke-width:1.2;vector-effect:non-scaling-stroke}.ter-d{fill:none;stroke:#e6d9df;stroke-width:1;vector-effect:non-scaling-stroke}
+.ter-p{stroke:#5d4a55;stroke-width:1.1;vector-effect:non-scaling-stroke}
+.ter-f text{font-size:10.5px;font-weight:800;fill:var(--ink);paint-order:stroke;stroke:#fdf9ee;stroke-width:3px;stroke-linejoin:round}.ter-f g{cursor:pointer}
+.ter-z text{font-weight:600;fill:#7d6a75;paint-order:stroke;stroke:#fdf9ee;stroke-width:.25em}.ter-z text.n{font-weight:800;fill:var(--ink);stroke:none}
+.ter-k{padding:10px;margin-bottom:14px;overflow:hidden}.ter-k .cs{margin:8px 4px 2px}.ter-z{border-radius:12px;background:#efe8ec}
+.ter-c{flex:none;width:30px;height:30px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+.ter-b{margin-bottom:12px}.ter-b p{margin:0 0 8px}.ter-h{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}.ter-h>div{min-width:0}.ter-h h3{font-size:18px;font-weight:800;line-height:1.25;margin:0}.ter-h p{margin:2px 0 0;color:var(--mute);font-size:14.5px;line-height:1.35}
+.ter-n{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;box-shadow:inset 0 0 0 1px #5d4a55}
+.ter-l{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}.ter-t{display:inline-flex;align-items:center;gap:7px;min-height:36px;border:1px solid var(--line);border-radius:99px;background:var(--bg);font-size:13.5px;font-weight:700;padding:4px 12px 4px 8px;text-align:left}.ter-t i{flex:none;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.ter-b .ter-w{margin:0;background:var(--wine-soft);border-radius:12px;padding:9px 12px}.ter-w>b{display:block;font-size:13px;color:#8f4058}
+.ter-e{background:var(--card);border-left:8px solid var(--line);padding:12px 14px}.ter-e b{font-size:18px;line-height:1.3}.ter-q{margin:8px 0 0;font-size:13.5px;font-weight:700;color:var(--mute)}

@@ -944,7 +944,7 @@ const DEG=[
    ico:'<path d="M9 5h14l5 5v17H9z"/><path d="M23 5v5h5M13 15h10M13 19h10M13 23h6"/>'},
   {id:"exercices",nom:"Exercices de dégustation",desc:"Pour m’entraîner",fond:"--sage",rendu:()=>exoPage(),sous:()=>exoActif(),
    ico:'<path d="M5 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM9.5 18v7M6.5 26h6M18 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM22.5 18v7M19.5 26h6"/>'},
-  {id:"terroirs",nom:"Les terroirs et leur impact",desc:"Ce que le terroir change dans le vin",fond:"--gold",
+  {id:"terroirs",nom:"Les terroirs et leur impact",desc:"Ce que le terroir change dans le vin",fond:"--gold",rendu:()=>terPage(),
    ico:'<path d="M4 14c5-6 9-6 13-2s7 3 11-1M4 20c5-4 9-4 13-1s7 2 11-1M4 26c5-3 9-3 13-1s7 1 11-1"/>'},
   {id:"elevages",nom:"Les élevages et leur impact",desc:"Ce que l’élevage change dans le vin",fond:"--wine-soft",
    ico:'<path d="M9 5h14c3 7 3 15 0 22H9C6 20 6 12 9 5zM7.3 11h17.4M7.3 21h17.4M16 5v22"/>'},
@@ -1687,6 +1687,72 @@ $("#v-accords").addEventListener("input",e=>{if(e.target.id==="acq"){acQ=e.targe
 sheet.addEventListener("change",e=>{
   if(e.target.id!=="acFam"||!e.target.value)return;const id=e.target.dataset.id,k=e.target.value;
   try{commitCave(withVins(a=>a.map(v=>v.id===id?{...v,styleAccord:k}:v)));toast("Famille enregistrée");acVinSheet(id);if(acCur)accView(acCur,true)}catch(x){toast("L’enregistrement a échoué.")}
+});
+
+/* ---------- Les terroirs et leur impact ---------- (données et carte : terroirs.js) */
+let terVue="region";
+const TER_NOMS={"Alsace":[318,84],"Beaujolais":[211,181],"Bordeaux":[78,228],"Bourgogne":[262,132],"Champagne":[232,92],"Corse":[343,288],"Jura":[294,158],"Languedoc-Roussillon":[247,297],"Provence":[296,268],"Savoie":[305,195],"Sud-Ouest":[137,264],"Vallée de la Loire":[142,122],"Vallée du Rhône":[272,234]};
+const terZ=TER_REG.flatMap(r=>r.zones.map(z=>({...z,reg:r.nom})));
+const terFond=`<path class="ter-m" d="${TER_CARTE.o}"/><path class="ter-d" d="${TER_CARTE.i}"/>`;
+/* Carte de France. sol : ne met en avant que les zones où ce type de sol est cité. */
+function terFrance(sol){
+  const on=z=>!sol||z.s.includes(sol),pts=[...terZ].sort((a,b)=>on(a)-on(b));
+  return`<svg class="ter-f" viewBox="4 -2 372 358" role="img" aria-label="${sol?`Zones où l’on trouve : ${TER_SOLS[sol].nom}`:"Carte des terroirs de France"}">${terFond}${pts.map(z=>{const[x,y]=TER_CARTE.p[z.id];return`<circle cx="${x}" cy="${y}" r="${on(z)?sol?5.5:4:2}" fill="${on(z)?TER_SOLS[sol||z.s[0]].c:"#d9cdd3"}"${on(z)?' class="ter-p"':""}/>`}).join("")}${sol?"":Object.entries(TER_NOMS).map(([n,[x,y]])=>{const w=n.split("-R"),c=TER_CARTE.p[TER_REG.find(r=>r.nom===n).zones[0].id];return`<g data-ter-r="${n}"><circle cx="${c[0]}" cy="${c[1]}" r="15" fill="transparent"/><text x="${x}" y="${y}" text-anchor="middle">${n==="Languedoc-Roussillon"?`Languedoc-<tspan x="${x}" dy="10">Roussillon</tspan>`:n==="Vallée du Rhône"?"Rhône":n==="Vallée de la Loire"?"Loire":n}</text></g>`}).join("")}</svg>`;
+}
+/* Carte d'une région : cadrage sur ses zones, points numérotés écartés s'ils se touchent (la position reste indicative). */
+function terCarte(r){
+  const P=r.zones.map(z=>[...TER_CARTE.p[z.id]]),V=r.villes.map(n=>TER_CARTE.p[n]),X=[...P,...V].map(p=>p[0]),Y=[...P,...V].map(p=>p[1]);
+  let w=Math.max(34,Math.max(...X)-Math.min(...X)+22),h=Math.max(...Y)-Math.min(...Y)+18;
+  w=Math.max(w,h/1.05);h=Math.max(h,w*.62);const u=w/340,x0=(Math.max(...X)+Math.min(...X)-w)/2,y0=(Math.max(...Y)+Math.min(...Y)-h)/2,D=27*u;
+  for(let k=0;k<60;k++)for(let i=0;i<P.length;i++)for(let j=0;j<i;j++){let dx=P[i][0]-P[j][0],dy=P[i][1]-P[j][1],d=Math.hypot(dx,dy)||.01;if(d<D){const m=(D-d)/2/d;dx*=m;dy*=m;P[i][0]+=dx;P[i][1]+=dy;P[j][0]-=dx;P[j][1]-=dy}}
+  const f=v=>+v.toFixed(2);
+  // Nom de ville : à droite, à gauche, dessous ou dessus, là où il gêne le moins les points et le bord.
+  const ville=n=>{
+    const[x,y]=TER_CARTE.p[n],l=n.length*6.8*u,H=12*u;
+    const gene=([a,b])=>P.reduce((t,[px,py])=>t+(px>a-14*u&&px<a+l+14*u&&py>b-H-11*u&&py<b+15*u?1:0),0)+(a<x0+3*u||a+l>x0+w-3*u||b-H<y0||b>y0+h-3*u?3:0);
+    const[a,b]=[[x+6*u,y+4*u],[x-6*u-l,y+4*u],[x-l/2,y+17*u],[x-l/2,y-7*u],[x+19*u,y+4*u],[x-l/2,y-18*u],[x-l/2,y+27*u]].reduce((m,c)=>gene(c)<gene(m)?c:m);
+    return`<rect x="${f(x-2.5*u)}" y="${f(y-2.5*u)}" width="${f(5*u)}" height="${f(5*u)}" fill="#7d6a75"/><text x="${f(a+l/2)}" y="${f(b)}" font-size="${f(12*u)}" text-anchor="middle">${n}</text>`;
+  };
+  return`<svg class="ter-z" viewBox="${f(x0)} ${f(y0)} ${f(w)} ${f(h)}" role="img" aria-label="Carte des zones : ${r.nom}">${terFond}${r.villes.map(ville).join("")}${r.zones.map((z,i)=>`<circle class="ter-p" cx="${f(P[i][0])}" cy="${f(P[i][1])}" r="${f(12.5*u)}" fill="${TER_SOLS[z.s[0]].c}"/><text class="n" x="${f(P[i][0])}" y="${f(P[i][1]+4.8*u)}" font-size="${f(14*u)}" text-anchor="middle"${z.s[0]==="volcan"?' style="fill:#fff"':""}>${i+1}</text>`).join("")}</svg>`;
+}
+const terPuce=k=>`<button class="ter-t" data-ter-s="${k}"><i style="background:${TER_SOLS[k].c}"></i>${TER_SOLS[k].nom}</button>`;
+const terSrc=L=>`<details class="msrc"><summary>Sources</summary><ul class="cul" style="margin-top:10px">${[...new Set(L)].map(k=>TER_SRC[k]).map(([t,x,u])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--wine);font-weight:700">${t}</a><br>${x}</li>`).join("")}</ul></details>`;
+function terPage(){
+  const seg=`<div class="seg" role="group" aria-label="Classement" style="margin-bottom:14px">${[["region","Par région"],["sol","Par type de sol"]].map(([k,t])=>`<button data-ter-v="${k}" aria-pressed="${terVue===k}">${t}</button>`).join("")}</div>`;
+  const bas=`<div class="list" style="margin-top:18px"><button class="row" data-ter-i="action"><span class="nm">Comment le sol agit sur le vin<span class="sub">L’eau, la chaleur, et pas le goût de la pierre</span></span>${CHEV}</button><button class="row" data-ter-i="sources"><span class="nm">Sources et limites<span class="sub">Ce qui est vérifié, ce qui ne l’est pas</span></span>${CHEV}</button></div>`;
+  if(terVue==="sol")return seg+`<div class="list">${Object.entries(TER_SOLS).map(([k,s])=>`<button class="row" data-ter-s="${k}"><span class="ter-c" style="background:${s.c}"></span><span class="nm">${s.nom}<span class="sub">${s.bref}</span></span>${CHEV}</button>`).join("")}</div>`+bas;
+  return seg+`<div class="card ter-k">${terFrance()}<p class="cs">Chaque point est une zone, à la couleur de son sol principal. Touche une région.</p></div>
+  <div class="list">${TER_REG.map(r=>`<button class="row" data-ter-r="${r.nom}"><span class="nm">${r.nom}<span class="sub">${[...new Set(r.zones.map(z=>z.s[0]))].slice(0,3).map(k=>TER_SOLS[k].nom.split(/,| et /)[0]).join(", ").toLowerCase().replace(/^./,c=>c.toUpperCase())}</span></span><span class="pai-d" aria-hidden="true">${[...new Set(r.zones.map(z=>z.s[0]))].slice(0,3).map(k=>`<i style="background:${TER_SOLS[k].c}"></i>`).join("")}</span>${CHEV}</button>`).join("")}</div>`+bas;
+}
+const TER_NSP='<span class="nr">Je ne sais pas : aucune source ne relie ce sol à un style.</span>';
+function terOuvre(html){mode="ter";openId=null;openSheet(html);sheet.scrollTop=0}
+function terRegion(n){
+  const r=TER_REG.find(x=>x.nom===n);if(!r)return;
+  terOuvre(head(r.nom)+`<p class="art-i">${r.intro}</p><div class="card ter-k">${terCarte(r)}</div>
+  ${r.zones.map((z,i)=>`<div class="card ter-b"><div class="ter-h"><span class="ter-n" style="background:${TER_SOLS[z.s[0]].c}${z.s[0]==="volcan"?";color:#fff":""}">${i+1}</span><div><h3>${z.nom}</h3><p>${z.ou}</p></div></div>
+  <div class="ter-l">${z.s.map(terPuce).join("")}</div><p>${z.sol}</p><p class="ter-w"><b>Dans le vin</b>${z.vin||TER_NSP}</p></div>`).join("")}
+  ${terSrc(r.zones.flatMap(z=>z.src))}`);
+}
+function terSol(k){
+  const s=TER_SOLS[k],L=terZ.filter(z=>z.s.includes(k));if(!s)return;
+  terOuvre(head(s.nom)+`<div class="pai-s ter-e" style="border-color:${s.c}"><b>${s.bref}</b></div>
+  <h3 class="sec">La roche</h3><div class="cbox"><p>${s.roche}</p></div>
+  <h3 class="sec">Effet sur la vigne</h3><div class="cbox"><p>${s.vigne}</p></div>
+  <h3 class="sec">Effet sur le vin</h3><div class="mbox ok" style="margin:0 0 12px">${s.vin||TER_NSP}${s.preuve?`<p class="ter-q">Niveau de preuve : ${s.preuve.toLowerCase()}</p>`:""}</div>
+  <div class="mbox pai-k"><h3>À nuancer</h3>${s.nuance}</div>
+  <h3 class="sec">Où le trouver</h3><div class="card ter-k">${terFrance(k)}</div>
+  <div class="list" style="margin-bottom:14px">${L.map(z=>`<button class="row" data-ter-r="${z.reg}"><span class="nm">${z.nom}<span class="sub">${z.reg}</span></span>${CHEV}</button>`).join("")}</div>
+  ${terSrc([...s.src,"roches"])}`);
+}
+function terInfo(k){
+  const ul=a=>`<div class="cbox"><ul class="cul">${a.map(x=>`<li>${x}</li>`).join("")}</ul></div>`;
+  if(k==="action")terOuvre(head("Comment le sol agit")+`<div class="card"><ol class="art-g">${TER_ACTION.map(([t,x])=>`<li><div><b>${t}</b><span>${x}</span></div></li>`).join("")}</ol></div>${terSrc(["revue","concept","hierarchie","mineral"])}`);
+  else terOuvre(head("Sources et limites")+`<h3 class="sec">À savoir avant de lire</h3>${ul(TER_NV)}<h3 class="sec">Sources consultées le 23 décembre 2026</h3><p class="src" style="margin:-4px 2px 10px">Les cahiers des charges sont des textes officiels : preuve forte pour la nature des sols, faible pour leur effet sur le goût. Fond de carte : IGN, Admin Express, licence ouverte.</p>${ul(Object.values(TER_SRC).map(([t,x,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--wine);font-weight:700">${t}</a><br>${x}`))}`);
+}
+for(const z of[$("#degPage"),sheet])z.addEventListener("click",e=>{
+  const r=e.target.closest("[data-ter-r]"),s=e.target.closest("[data-ter-s]"),v=e.target.closest("[data-ter-v]"),i=e.target.closest("[data-ter-i]");
+  if(r)terRegion(r.dataset.terR);else if(s)terSol(s.dataset.terS);else if(i)terInfo(i.dataset.terI);
+  else if(v){terVue=v.dataset.terV;degView("terroirs",true)}
 });
 
 go(location.hash.slice(1)||"accueil");
