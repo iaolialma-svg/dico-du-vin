@@ -1,4 +1,4 @@
-/* Données de l’onglet Cépages. Généré depuis la fiche Word de l’utilisateur (textes repris tels quels)
+/* Données de l’onglet Cépages. Généré depuis la fiche Word de l’utilisateur (textes repris tels quels, sauf les champs `corr`)
    + surfaces et 4 fiches ajoutées, chacune avec sa source. Ne pas compléter de mémoire. */
 const CEPAGES=[
 {
@@ -144,7 +144,8 @@ const CEPAGES=[
 "regions": "Languedoc, Roussillon, Corse, Provence, presque toujours en assemblage. Valorisé en vieilles vignes.",
 "structure": "Couleur intense, tanins fermes voire rustiques, acidité élevée, amertume possible sur rendement excessif. Maturité très tardive.",
 "aromes": "Fruits noirs, garrigue, cuir, notes ferreuses ou sanguines.",
-"elevage": "La macération carbonique assouplit les tanins et met le fruit en avant. L’élevage sous bois est plutôt réservé aux vieilles vignes à faible rendement.",
+"corr": "ta fiche disait que la macération carbonique assouplit les tanins. Les essais lus, sur gamay, en trouvent un peu plus.",
+"elevage": "La macération carbonique met le fruit en avant. Son effet sur les tanins dépend de la durée de cuve et des rafles : sur gamay, 17 essais de l’IFV en trouvent un peu plus, pas moins. Pour le carignan, je ne sais pas. L’élevage sous bois est plutôt réservé aux vieilles vignes à faible rendement.",
 "pieges": "Conclure « cépage rustique » : la dureté vient d’abord du rendement, pas de la variété — les vieilles vignes le démentent. Dans les assemblages du Sud, on lui attribue rarement ce qui lui revient : l’acidité et l’amertume de finale.",
 "sourceTexte": "Ta fiche « Principaux cépages du vignoble français » (Word) : aide-mémoire de dégustation, non rattaché à une page précise d’un ouvrage",
 "surface": {
@@ -229,7 +230,8 @@ const CEPAGES=[
 "regions": "Bourgogne (Chablis, Meursault, Puligny-Montrachet, Mâconnais) ; Champagne (blanc de blancs) ; Jura ; Languedoc.",
 "structure": "Acidité moyenne à élevée selon le climat, corps moyen à ample. Peu aromatique par lui-même : c’est le terroir et la vinification qui le dessinent.",
 "aromes": "Climat frais : pomme verte, citron, notes crayeuses et iodées (Chablis). Climat chaud : pêche, melon, fruits jaunes, ananas.",
-"elevage": "Le cépage le plus transformé par l’élevage. Fût : vanille, noisette grillée, brioche. Bâtonnage sur lies : gras et notes lactées. Fermentation malolactique : beurre, crème. Vieillissement sur lattes en Champagne : brioche, biscuit.",
+"corr": "ta fiche disait que le bâtonnage donne du gras. Cet effet n’est pas clairement démontré.",
+"elevage": "Le cépage le plus transformé par l’élevage. Fût : vanille, noisette grillée, brioche. Élevage sur lies : bois plus discret, notes lactées, et souvent une impression de gras, dont la cause n’est pas clairement démontrée. Fermentation malolactique : beurre, crème. Vieillissement sur lattes en Champagne : brioche, biscuit.",
 "pieges": "Le piège central de la dégustation à l’aveugle : reconnaître le fût et croire qu’on reconnaît le cépage. Un Chablis non boisé est souvent pris pour un aligoté ou un sauvignon. Repère : ampleur de texture avec une aromatique variétale discrète.",
 "sourceTexte": "Ta fiche « Principaux cépages du vignoble français » (Word) : aide-mémoire de dégustation, non rattaché à une page précise d’un ouvrage",
 "surface": {
@@ -398,7 +400,8 @@ const CEPAGES=[
 "regions": "Pays nantais : Muscadet, en particulier Muscadet Sèvre-et-Maine et les crus communaux.",
 "structure": "Acidité élevée, corps léger, degré modéré, aromatique volontairement discrète. Résistant au gel.",
 "aromes": "Citron, pomme verte, notes iodées et salines. Peu expressif au nez, c’est la bouche qui porte le vin.",
-"elevage": "L’élevage sur lie, revendiqué en appellation, apporte pain, levure, gras et parfois un léger perlant. Les crus communaux, élevés plus longtemps, se gardent nettement.",
+"corr": "« gras » est remplacé par « rondeur », le mot du texte officiel. L’effet des lies sur le gras n’est pas clairement démontré.",
+"elevage": "L’élevage sur lie, revendiqué en appellation, apporte pain, levure et parfois un léger perlant. Le cahier des charges lui attribue aussi de la rondeur. Les crus communaux, élevés plus longtemps, se gardent nettement.",
 "pieges": "Le juger au nez et conclure à un vin pauvre : sa discrétion aromatique est structurelle, tout se joue en bouche. Autre piège : croire que le Muscadet ne se garde pas — les crus communaux démentent.",
 "sourceTexte": "Ta fiche « Principaux cépages du vignoble français » (Word) : aide-mémoire de dégustation, non rattaché à une page précise d’un ouvrage",
 "surface": {
@@ -564,11 +567,16 @@ const CEP_INFO={
 "elevage": [
 "Fût de chêne neuf : vanille, noix de coco (chêne américain), cèdre et épices douces (chêne français), grillé, moka, fumé selon la chauffe de la barrique. Ce sont des arômes du bois, pas du raisin.",
 "Fermentation malolactique : beurre, crème, brioche. Conversion de l’acide malique en acide lactique, qui abaisse aussi l’acidité perçue. Souvent évitée sur les blancs aromatiques (riesling, sauvignon) pour préserver la tension.",
-"Élevage sur lies et bâtonnage : gras, notes de pain, de levure, de noisette. Signature du Muscadet et de la Bourgogne blanche.",
+"Élevage sur lies et bâtonnage : notes de pain, de levure, de noisette, et souvent une impression de gras, dont la cause n’est pas clairement démontrée. Signature du Muscadet et de la Bourgogne blanche.",
 "Macération carbonique : banane, bonbon anglais, kirsch. Typique du Beaujolais et de certains carignans. C’est un marqueur de vinification, jamais un marqueur de cépage.",
 "Élevage oxydatif : noix, curry, fruits secs, rancio. Vin jaune du Jura sous voile, vins doux naturels du Roussillon.",
 "Réduction : notes fumées, de silex, parfois soufrées, fréquentes à l’ouverture sur syrah et mourvèdre. S’estompent à l’aération — à ne pas confondre avec un défaut.",
 "Vieillissement en bouteille : le fruit frais recule au profit du sous-bois, du champignon, du cuir, du gibier et de la truffe sur les rouges ; du miel, de la cire et des fruits secs sur les blancs."
+],
+"corr": [
+"Lies et gras : ta fiche en faisait un effet sûr. Une synthèse d’études (Fornairon-Bonnefond et al., 2001) conclut qu’il n’avait jamais été clairement démontré. Corrigé ici et dans les fiches chardonnay et melon de Bourgogne.",
+"Macération carbonique et tanins : ta fiche carignan disait qu’elle les assouplit. En dix-sept essais sur gamay, l’IFV en trouve un peu plus (0,27 g/L), à cause des rafles (Réussir Vigne, 2026).",
+"Le détail et les liens vers les sources sont dans Dégustation, « Les élevages et leur impact »."
 ],
 "erreurs": [
 "Confondre un marqueur de procédé et un marqueur de cépage. Banane = macération carbonique. Vanille et grillé = bois. Beurre = malolactique. Noix et curry = élevage oxydatif. Aucun de ces quatre descripteurs n’identifie une variété.",

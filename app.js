@@ -316,7 +316,7 @@ function cepDetail(id){
   ${sec("Régions et appellations types",c.regions,c.regionsSrc)}
   ${sec("Profil de structure",c.structure,c.structureSrc)}
   ${sec("Arômes caractéristiques",c.aromes)}
-  ${sec("Effet de l’élevage et du temps",c.elevage)}
+  ${sec("Effet de l’élevage et du temps",c.elevage)}${c.corr?`<p class="src" style="margin:6px 2px 0">Corrigé le 23 décembre 2026 : ${esc(c.corr)}</p>`:""}
   ${sec("Pièges de dégustation classiques",c.pieges)}
   ${c.origine?sec("Origine",c.origine.texte,c.origine):""}
   ${c.sourceTexte?`<p class="src" style="margin-top:14px">Textes des rubriques : ${esc(c.sourceTexte)}.</p>`:""}`;
@@ -326,9 +326,10 @@ function cepInfo(){
   const I=CEP_INFO;mode="cep";openId=null;
   const ul=a=>`<ul class="cul">${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   openSheet(head("Repères de dégustation")+
-  `<p class="src" style="margin:-6px 2px 12px">Textes repris de ta fiche Word.</p>
+  `<p class="src" style="margin:-6px 2px 12px">Textes repris de ta fiche Word, avec deux corrections listées plus bas.</p>
   <h3 class="sec">Avertissement méthodologique</h3><div class="cbox">${ul(I.avert)}<p class="nr">Ajout de l’appli : les surfaces affichées dans les fiches viennent de FranceAgriMer (2024) ou de Plantgrape (2016-2018), avec la source sur chaque fiche.</p></div>
   <h3 class="sec">Ce que l’élevage change</h3><div class="cbox"><p>${esc(I.elevageIntro)}</p>${ul(I.elevage)}</div>
+  <h3 class="sec">Ce qui change par rapport à ta fiche</h3><div class="cbox">${ul(I.corr)}</div>
   <h3 class="sec">Les trois erreurs de raisonnement</h3><div class="cbox">${ul(I.erreurs)}</div>
   <h3 class="sec">Limites et sources</h3><div class="cbox">${ul(I.limites)}${ul(I.refs)}<p>${esc(I.refsNote)}</p></div>`);
 }
