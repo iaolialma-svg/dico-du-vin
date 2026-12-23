@@ -1709,7 +1709,7 @@ function terCarte(r){
   // Nom de ville : à droite, à gauche, dessous ou dessus, là où il gêne le moins les points et le bord.
   const ville=n=>{
     const[x,y]=TER_CARTE.p[n],l=n.length*6.8*u,H=12*u;
-    const gene=([a,b])=>P.reduce((t,[px,py])=>t+(px>a-14*u&&px<a+l+14*u&&py>b-H-11*u&&py<b+15*u?1:0),0)+(a<x0+3*u||a+l>x0+w-3*u||b-H<y0||b>y0+h-3*u?3:0);
+    const gene=([a,b])=>P.reduce((t,[px,py])=>t+(px>a-13*u&&px<a+l+13*u&&py>b-H-9*u&&py<b+13*u?1:0),0)+(a<x0+3*u||a+l>x0+w-3*u||b-H<y0||b>y0+h-3*u?3:0);
     const[a,b]=[[x+6*u,y+4*u],[x-6*u-l,y+4*u],[x-l/2,y+17*u],[x-l/2,y-7*u],[x+19*u,y+4*u],[x-l/2,y-18*u],[x-l/2,y+27*u]].reduce((m,c)=>gene(c)<gene(m)?c:m);
     return`<rect x="${f(x-2.5*u)}" y="${f(y-2.5*u)}" width="${f(5*u)}" height="${f(5*u)}" fill="#7d6a75"/><text x="${f(a+l/2)}" y="${f(b)}" font-size="${f(12*u)}" text-anchor="middle">${n}</text>`;
   };
