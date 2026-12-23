@@ -946,7 +946,7 @@ const DEG=[
    ico:'<path d="M4 14c5-6 9-6 13-2s7 3 11-1M4 20c5-4 9-4 13-1s7 2 11-1M4 26c5-3 9-3 13-1s7 1 11-1"/>'},
   {id:"elevages",nom:"Les élevages et leur impact",desc:"Ce que l’élevage change dans le vin",fond:"--wine-soft",
    ico:'<path d="M9 5h14c3 7 3 15 0 22H9C6 20 6 12 9 5zM7.3 11h17.4M7.3 21h17.4M16 5v22"/>'},
-  {id:"art",nom:"L’art de la dégustation",desc:"Comment déguster un vin",fond:"--sky",
+  {id:"art",nom:"L’art de la dégustation",desc:"Les étapes, les gestes et le vocabulaire",fond:"--sky",rendu:()=>artPage(),
    ico:'<path d="M10 4h12l-1 9a5 5 0 0 1-10 0zM10.6 10h10.8M16 18v9M11 28h10"/>'}
 ];
 const degIco=d=>`<span class="dgi" style="background:var(${d.fond})"><svg viewBox="0 0 32 32" aria-hidden="true">${d.ico}</svg></span>`;
@@ -1249,6 +1249,49 @@ sheet.addEventListener("click",e=>{
     const fin=()=>{dgBrouillon.effacer();dg=null;closeSheet();dgRafraichir()};
     if(dgBrouillon.lire())confirmBox("Abandonner cette dégustation ?","Ce que tu as saisi sera supprimé. Pour finir plus tard, ferme plutôt la fiche avec la croix.",fin);else fin();
   }
+});
+
+/* ---------- L’art de la dégustation ---------- (données : art-degustation.js) */
+let artPas="avant";
+const artCurseur=(m,i)=>`style="background:rgba(185,102,127,${(.1+.38*i/Math.max(1,m.length-1)).toFixed(2)})"`;
+const ART_SCHEMA={
+  temp:()=>`<h3 class="sec">Températures de service</h3><div class="card">${ART_TEMP.map(([n,a,b,c])=>`<div class="art-t"><span>${n}</span><b>${a} à ${b} °C</b><i><u style="left:${(a-6)/14*100}%;width:${(b-a)/14*100}%;background:${c}"></u></i></div>`).join("")}<p class="cs" style="margin:8px 0 0">Ordres de grandeur, échelle de 6 à 20 °C.</p></div>`,
+  teintes:()=>`<h3 class="sec">Teintes, du plus jeune au plus évolué</h3><div class="card">${ART_TEINTES.map(([n,L])=>`<p class="lbl">${n}</p><div class="art-c">${L.map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join("")}</div>`).join("")}</div>`,
+  aromes:()=>`<h3 class="sec">D’où viennent les arômes</h3><div class="card art-o">${ART_ORIG.map(([n,o,x])=>`<div><b>${n}</b><em>${o}</em><span>${x}</span></div>`).join("")}</div>
+    <h3 class="sec">Les huit familles</h3><div class="art-f">${ART_FAM.map(([n,c,x])=>`<div style="background:${c}"><b>${n}</b><span>${x}</span></div>`).join("")}</div>`,
+  bouche:()=>`<h3 class="sec">Les trois temps</h3><div class="card"><svg class="art-b" viewBox="0 0 330 96" aria-hidden="true"><path d="M4 84C22 80 34 18 58 18S88 50 112 48 168 40 200 50 270 84 326 86V88H4z" fill="var(--wine-soft)"/><path d="M4 84C22 80 34 18 58 18S88 50 112 48 168 40 200 50 270 84 326 86" fill="none" stroke="var(--wine)" stroke-width="3" stroke-linecap="round"/><path d="M4 90H326M102 8V90M214 8V90" stroke="var(--mute)" stroke-width="1" opacity=".5"/></svg>
+    <div class="art-3"><div><b>Attaque</b><em>1 à 2 s</em><span>sucre, acidité, alcool</span></div><div><b>Milieu</b><em>3 à 8 s</em><span>corps, tanins, texture</span></div><div><b>Finale</b><em>la longueur</em><span>persistance, en caudalies</span></div></div></div>`,
+  equilibre:()=>`<h3 class="sec">L’équilibre</h3>${[["Dans un blanc","Acidité","Sucre, gras, alcool","Si l’acidité manque, le vin paraît mou."],["Dans un rouge","Tanins, acidité","Alcool, gras, fruit","Tanins et acidité durcissent, alcool et fruit assouplissent."]].map(([t,a,b,x])=>`<div class="card art-e"><b>${t}</b><div><span>${a}</span><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 12h36M20 12L10 34h20z" fill="none" stroke="var(--wine)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg><span>${b}</span></div><p class="cs">${x}</p></div>`).join("")}<p class="cs" style="margin:0 2px">Le gras est la sensation de volume et de rondeur.</p>`
+};
+function artPage(){
+  const i=Math.max(0,ART.findIndex(x=>x.id===artPas)),e=ART[i],n=ART[i+1],pic={oeil:"oeil",nez:"nez",bouche:"bouche",bilan:"fin",avant:"vin"}[e.id];
+  return`<div class="dgnav art-n" role="group" aria-label="Étapes">${ART.map(x=>`<button data-art="${x.id}" aria-pressed="${x===e}">${x.nom}</button>`).join("")}</div>
+  <div class="art-h"><div><h2>${e.titre}</h2>${e.duree?`<p>${e.duree}</p>`:""}</div>${dgPicto(pic)}</div>
+  ${e.intro?`<p class="art-i">${e.intro}</p>`:""}
+  <div class="card"><ol class="art-g">${e.gestes.map(([t,x])=>`<li><div><b>${t}</b>${x?`<span>${x}</span>`:""}</div></li>`).join("")}</ol></div>
+  ${ART_SCHEMA[e.schema]()}
+  ${e.voc?`<h3 class="sec">Le vocabulaire</h3><div class="card art-v">${e.voc.map(([t,m,o,r])=>`<div><p class="lbl">${t}${o?`<em>${o===1?"du moins au plus":o}</em>`:""}</p><div class="dgcs">${m.map((w,j)=>`<span class="dgc"${o?artCurseur(m,j):""}>${w}</span>`).join("")}</div>${r?`<p class="cs">${r}</p>`:""}</div>`).join("")}</div>`:""}
+  ${e.sucre?`<details class="msrc art-d"><summary>Sucre : voir les seuils officiels</summary>${ART_SUCRE.map(([t,L])=>`<dl class="kv art-s"><div class="subh">${t}</div>${L.map(([a,b,c])=>`<div><dt>${a}</dt><dd>${b}${c?`<span class="sub">${c}</span>`:""}</dd></div>`).join("")}</dl>`).join("")}<p class="cs" style="margin:-4px 2px 0">Sur un vin très acide, le sucre peut passer inaperçu. La mention est facultative sur les vins tranquilles.</p></details>`:""}
+  ${e.modele?`<h3 class="sec">Une note en quatre lignes</h3><dl class="kv">${e.modele.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`:""}
+  ${e.eviter?`<h3 class="sec">À éviter</h3><div class="mbox no art-x">${e.eviter.map(([t,x])=>`<p><b>${t}.</b> ${x}</p>`).join("")}</div>`:""}
+  ${n?`<button class="btn" style="width:100%;margin:14px 0 18px" data-art="${n.id}">Étape suivante : ${n.nom.toLowerCase()}</button>`:'<button class="btn" style="width:100%;margin:14px 0 18px" data-art-go="fiche">Remplir une fiche de dégustation</button>'}
+  <div class="list"><button class="row" data-art-go="defauts"><span class="nm">Les défauts du vin<span class="sub">Les reconnaître et savoir quoi faire</span></span>${CHEV}</button><button class="row" data-art-go="sources"><span class="nm">Sources et limites<span class="sub">Ce qui est vérifié, ce qui ne l’est pas</span></span>${CHEV}</button></div>`;
+}
+function artDefauts(){
+  mode="art";openId=null;
+  openSheet(head("Les défauts du vin")+`${ART_DEF.map(([n,p,o])=>`<div class="card"><h3>${n}</h3><p class="art-p">${p}</p><p class="cs" style="margin:0">${o}</p></div>`).join("")}<div class="mbox no"><b>N’annonce pas « bouchonné » trop vite.</b> Attends dix minutes : une réduction s’estompe souvent, le bouchon reste.</div>`);sheet.scrollTop=0;
+}
+function artSources(){
+  mode="art";openId=null;const ul=a=>`<ul class="cul">${a.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+  openSheet(head("Sources et limites")+`<p class="src" style="margin:-6px 2px 12px">Textes condensés de ta fiche Word « Le vocabulaire de la dégustation ».</p>
+  <h3 class="sec">Ce qui change par rapport à ta fiche</h3><div class="cbox">${ul(ART_CORR)}</div>
+  <h3 class="sec">Ce qui n’est pas vérifié</h3><div class="cbox">${ul(ART_NV)}</div>
+  <h3 class="sec">Sources consultées le 23 décembre 2026</h3><div class="cbox"><ul class="cul">${ART_SRC.map(([t,x,u])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--wine);font-weight:700">${t}</a><br>${x}</li>`).join("")}</ul></div>`);sheet.scrollTop=0;
+}
+$("#degPage").addEventListener("click",e=>{
+  const a=e.target.closest("[data-art]"),g=e.target.closest("[data-art-go]");
+  if(a){artPas=a.dataset.art;degView("art")}
+  else if(g){const k=g.dataset.artGo;if(k==="defauts")artDefauts();else if(k==="sources")artSources();else{degView("notes");dgNouvelle()}}
 });
 
 go(location.hash.slice(1)||"accueil");
