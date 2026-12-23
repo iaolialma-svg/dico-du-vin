@@ -347,7 +347,7 @@ const mHl=n=>(n>=1000?(n/1000).toLocaleString("fr-FR",{minimumFractionDigits:1,m
 const FIAB={forte:"Fiabilité forte",moyenne:"Fiabilité moyenne",faible:"Fiabilité faible",aucune:"Qualité inconnue"};
 const mNotes=(an,r)=>(MIL_NOTES[r.nom]||[]).filter(x=>x[2][an]!=null).map(([l,c,y])=>({l,c,n:y[an],prec:y[an-1]}));
 const mAgr=an=>["agreste"+(an+1-2000),"agreste"+(an-2000)].filter(k=>MIL_SOURCES[k]); // publications des volumes de l’année et de la précédente
-const milAn=()=>typeof MILLESIMES==="undefined"?null:MILLESIMES.find(m=>m.annee===mst.an)||MILLESIMES[0];
+const milAn=()=>typeof MILLESIMES==="undefined"?null:MILLESIMES.find(m=>m.annee===mst.an)||MILLESIMES.find(m=>!m.provisoire)||MILLESIMES[0]; // à l’ouverture : la dernière année non provisoire
 const mSrc=ids=>!ids.length?"":`<details class="msrc"><summary>Sources (${ids.length})</summary><ul>${ids.map(i=>MIL_SOURCES[i]).filter(Boolean).map(([t,u,k])=>`<li>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t)}<span>${esc(k)}</span></li>`).join("")}</ul></details>`;
 /* Pastilles de la liste : une par couleur, avec l’écart si la région a plusieurs notes. */
 function mBadges(an,r){
