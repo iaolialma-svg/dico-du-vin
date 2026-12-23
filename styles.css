@@ -211,3 +211,10 @@ button{cursor:pointer}
 .msrc{margin:18px 2px 0}.msrc summary{min-height:44px;display:flex;align-items:center;font-weight:800;color:var(--wine);cursor:pointer}
 .msrc ul{margin:0;padding-left:1.1em;font-size:14px}.msrc li{margin-bottom:10px;overflow-wrap:anywhere}.msrc a{color:var(--wine)}.msrc li span{display:block;font-size:12.5px;color:var(--mute)}
 .mb.alt{color:var(--mute);font-size:13px}.mb.alt small{font-size:11px;margin-left:-4px}
+
+/* onglet Dégustation */
+.dgr{min-height:88px;gap:14px}
+.dgi{width:52px;height:52px;border-radius:16px;flex:none;display:grid;place-items:center}
+.dgi svg{width:32px;height:32px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dgb{display:inline-block;margin-top:6px;background:var(--line);color:var(--mute)}
+.dgh{display:flex;align-items:center;gap:14px;margin-bottom:16px}.dgh h2{font-size:24px;font-weight:800}

@@ -94,6 +94,7 @@ function go(v,push=true){
   document.querySelectorAll(".nav button").forEach(b=>{if(b.dataset.go===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   $("#title").textContent=VIEWS[v];
   if(v==="cave"&&kst.view!=="home")caveView("home");
+  if(v==="degustation")degView("");
   if(push&&location.hash!=="#"+v)history.replaceState(null,"","#"+v);
   window.scrollTo(0,0);
 }
@@ -931,6 +932,32 @@ function importSheet(){
   };
 }
 $("#cvImport").onclick=()=>importSheet();
+
+/* ---------- onglet Dégustation ----------
+   Cinq rubriques demandées le 23 déc. 2026, à compléter une par une.
+   Pour en construire une : lui donner une fonction `rendu` qui retourne le HTML de sa page.
+   Tant qu'elle n'en a pas, la rubrique affiche « À compléter ». */
+const DEG=[
+  {id:"notes",nom:"Mes dégustations",desc:"Mes vins dégustés, avec une fiche de dégustation",fond:"--lav",
+   ico:'<path d="M9 5h14l5 5v17H9z"/><path d="M23 5v5h5M13 15h10M13 19h10M13 23h6"/>'},
+  {id:"exercices",nom:"Exercices de dégustation",desc:"Pour m’entraîner",fond:"--sage",
+   ico:'<path d="M5 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM9.5 18v7M6.5 26h6M18 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM22.5 18v7M19.5 26h6"/>'},
+  {id:"terroirs",nom:"Les terroirs et leur impact",desc:"Ce que le terroir change dans le vin",fond:"--gold",
+   ico:'<path d="M4 14c5-6 9-6 13-2s7 3 11-1M4 20c5-4 9-4 13-1s7 2 11-1M4 26c5-3 9-3 13-1s7 1 11-1"/>'},
+  {id:"elevages",nom:"Les élevages et leur impact",desc:"Ce que l’élevage change dans le vin",fond:"--wine-soft",
+   ico:'<path d="M9 5h14c3 7 3 15 0 22H9C6 20 6 12 9 5zM7.3 11h17.4M7.3 21h17.4M16 5v22"/>'},
+  {id:"art",nom:"L’art de la dégustation",desc:"Comment déguster un vin",fond:"--sky",
+   ico:'<path d="M10 4h12l-1 9a5 5 0 0 1-10 0zM10.6 10h10.8M16 18v9M11 28h10"/>'}
+];
+const degIco=d=>`<span class="dgi" style="background:var(${d.fond})"><svg viewBox="0 0 32 32" aria-hidden="true">${d.ico}</svg></span>`;
+function degView(id){
+  const d=DEG.find(x=>x.id===id),home=$("#degHome"),page=$("#degPage");
+  home.hidden=!!d;page.hidden=!d;
+  if(d)page.innerHTML=`<button class="cvback" data-deg="">‹ La dégustation</button><div class="dgh">${degIco(d)}<h2>${d.nom}</h2></div>${d.rendu?d.rendu():`<div class="empty"><p><b>À compléter</b></p><p>${d.desc}.</p></div>`}`;
+  else home.innerHTML=`<div class="list">${DEG.map(x=>`<button class="row dgr" data-deg="${x.id}">${degIco(x)}<span class="nm">${x.nom}<span class="sub">${x.desc}</span>${x.rendu?"":'<span class="badge dgb">À compléter</span>'}</span>${CHEV}</button>`).join("")}</div>`;
+  window.scrollTo(0,0);
+}
+$("#v-degustation").addEventListener("click",e=>{const b=e.target.closest("[data-deg]");if(b)degView(b.dataset.deg)});
 
 go(location.hash.slice(1)||"accueil");
 render();

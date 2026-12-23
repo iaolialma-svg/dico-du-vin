@@ -48,7 +48,7 @@
     <button class="tile t4" data-go="degustation">
       <span class="soon">Bientôt</span>
       <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 6h24l-2 18a10 10 0 0 1-20 0z" fill="var(--card)" stroke="#9c86c4" stroke-width="3" stroke-linejoin="round"/><path d="M22.5 16h19l-.9 8a9 9 0 0 1-17.2 0z" fill="#b9a6dd"/><path d="M32 34v18M23 56h18" stroke="#9c86c4" stroke-width="3" stroke-linecap="round"/></svg>
-      <b>La dégustation</b><span>Notes et ressentis</span>
+      <b>La dégustation</b><span>Mes notes et mes repères</span>
     </button>
   </div>
   <div class="next" id="nextVisit" hidden></div>
@@ -79,7 +79,10 @@
   <div class="years" id="milYears" role="group" aria-label="Millésime"></div>
   <div id="milBody"></div>
 </section>
-<section class="view wrap" id="v-degustation"><div class="soonv"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--lav)"/><path d="M24 14h16l-1.4 12a6.6 6.6 0 0 1-13.2 0z" fill="#b9a6dd"/><path d="M32 33v13M26 48h12" stroke="#9c86c4" stroke-width="2.5" stroke-linecap="round"/></svg><h2>La dégustation</h2><p>Cet onglet sera construit à la prochaine étape.</p></div></section>
+<section class="view wrap" id="v-degustation">
+  <div id="degHome"></div>
+  <div id="degPage" hidden></div>
+</section>
 <section class="view wrap" id="v-cave">
   <div id="caveHome">
     <button class="hero" id="cvHero"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--card)" stroke="#6f93bf" stroke-width="3" stroke-linejoin="round"><path d="M14 58V30c0-6 4-8 4-14V7h6v9c0 6 4 8 4 14v28z"/><path d="M36 58V30c0-6 4-8 4-14V7h6v9c0 6 4 8 4 14v28z"/></g><path d="M16 40h10M38 40h10" stroke="#6f93bf" stroke-width="5"/></svg><span class="big" id="cvN">0</span><span class="lb" id="cvNl">bouteille</span><span class="go">Voir la liste de mes vins ›</span></button>
