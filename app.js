@@ -946,7 +946,7 @@ const DEG=[
    ico:'<path d="M5 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM9.5 18v7M6.5 26h6M18 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM22.5 18v7M19.5 26h6"/>'},
   {id:"terroirs",nom:"Les terroirs et leur impact",desc:"Ce que le terroir change dans le vin",fond:"--gold",rendu:()=>terPage(),
    ico:'<path d="M4 14c5-6 9-6 13-2s7 3 11-1M4 20c5-4 9-4 13-1s7 2 11-1M4 26c5-3 9-3 13-1s7 1 11-1"/>'},
-  {id:"elevages",nom:"Les élevages et leur impact",desc:"Ce que l’élevage change dans le vin",fond:"--wine-soft",
+  {id:"elevages",nom:"Les élevages et leur impact",desc:"De la vendange à la bouteille, et ce que chaque choix change",fond:"--wine-soft",rendu:()=>elvPage(),
    ico:'<path d="M9 5h14c3 7 3 15 0 22H9C6 20 6 12 9 5zM7.3 11h17.4M7.3 21h17.4M16 5v22"/>'},
   {id:"art",nom:"L’art de la dégustation",desc:"Les étapes, les gestes et le vocabulaire",fond:"--sky",rendu:()=>artPage(),
    ico:'<path d="M10 4h12l-1 9a5 5 0 0 1-10 0zM10.6 10h10.8M16 18v9M11 28h10"/>'}
@@ -1753,6 +1753,79 @@ for(const z of[$("#degPage"),sheet])z.addEventListener("click",e=>{
   const r=e.target.closest("[data-ter-r]"),s=e.target.closest("[data-ter-s]"),v=e.target.closest("[data-ter-v]"),i=e.target.closest("[data-ter-i]");
   if(r)terRegion(r.dataset.terR);else if(s)terSol(s.dataset.terS);else if(i)terInfo(i.dataset.terI);
   else if(v){terVue=v.dataset.terV;degView("terroirs",true)}
+});
+
+/* ---------- Les élevages et leur impact ---------- (données : elevages.js) */
+let elvVue="etapes",elvCoul="rouge";
+const ELV_COUL={rouge:"#a94a63",blanc:"#e3c65c",rose:"#f0a3b1",bulles:"#cfd9a0"};
+/* Silhouettes des contenants, dessinées pour l'appli (à titre indicatif, pas à l'échelle). */
+const elvFut=(w,h)=>{const x=24-w/2,y=42-h,b=w*.14;return`<path d="M${x+b} ${y}h${w-2*b}q${b*2} ${h/2} 0 ${h}h${-(w-2*b)}q${-b*2} ${-h/2} 0 ${-h}z" fill="#e2b98c"/><path d="M${x+b*.35} ${y+h*.28}h${w-b*.7}M${x+b*.35} ${y+h*.72}h${w-b*.7}" stroke-width="2.4"/>`};
+const ELV_DES={
+  inox:'<path d="M13 10l11-5 11 5v28H13z" fill="#dfe6ec"/><path d="M13 10h22M16 38v5M32 38v5M21 31h6v5h-6z"/>',
+  beton:'<path d="M9 9h30v32H9z" fill="#d3cfca"/><path d="M19 27h10v9H19zM24 9V6"/>',
+  oeuf:'<path d="M24 4c8 0 13 13 13 22a13 13 0 0 1-26 0C11 17 16 4 24 4z" fill="#d3cfca"/><path d="M16 38l-3 5M32 38l3 5M20 28h8v6h-8z"/>',
+  barrique:elvFut(19,23),demimuid:elvFut(27,30),foudre:elvFut(42,38),
+  amphore:'<path d="M19 5h10v5c7 3 9 9 8 16-1 8-7 13-9 17h-8c-2-4-8-9-9-17-1-7 1-13 8-16z" fill="#dd9c78"/><path d="M19 10h10M12 24h24"/>',
+  bonbonne:'<path d="M21 5h6v8c8 2 12 8 12 15 0 9-6 14-15 14S9 37 9 28c0-7 4-13 12-15z" fill="#d6e6d2"/><path d="M10 27h28v2c0 8-6 13-14 13s-14-5-14-13z" fill="#c67a3c"/>',
+  copeaux:'<path d="M9 14l5-7 24 24-6 6zM26 8l5-3 9 12-5 4zM8 30l6-4 9 12-6 4z" fill="#e2b98c"/>'
+};
+const elvIco=k=>`<svg class="elv-i" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" fill="none" stroke="#6b4a3d" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ELV_DES[k]}</svg>`;
+const elvPv=p=>p?`<p class="ter-q">Niveau de preuve : ${p.toLowerCase()}</p>`:"";
+const elvLien=([t,x,l])=>`<li><a href="${esc(encodeURI(l))}" target="_blank" rel="noopener" style="color:var(--wine);font-weight:700">${t}</a><br>${x}</li>`;
+const elvSrc=L=>L.length?`<details class="msrc"><summary>Sources</summary><ul class="cul" style="margin-top:10px">${[...new Set(L)].map(k=>elvLien(ELV_SRC[k])).join("")}</ul></details>`:"";
+const elvNu=t=>t?`<div class="mbox pai-k"><h3>À nuancer</h3>${t}</div>`:"";
+const elvRow=(a,k,nom,sub,av="")=>`<button class="row" data-elv-${a}="${k}">${av}<span class="nm">${nom}<span class="sub">${sub}</span></span>${CHEV}</button>`;
+function elvPage(){
+  const seg=`<div class="seg elv-s" role="group" aria-label="Parties" style="margin-bottom:14px">${[["etapes","Étapes"],["cont","Contenants"],["choix","Élevage"],["but","But"]].map(([k,t])=>`<button data-elv-v="${k}" aria-pressed="${elvVue===k}">${t}</button>`).join("")}</div>`;
+  const bas=`<div class="list" style="margin-top:18px">${elvRow("i","cepages","L’élevage selon le cépage","Les repères de l’onglet Cépages")}${elvRow("i","sources","Sources et limites","Ce qui est vérifié, ce qui ne l’est pas")}</div>`;
+  let c;
+  if(elvVue==="cont")c=`<p class="art-i">Un contenant joue sur deux choses : l’air qui entre et le bois qui parfume.</p><div class="list">${Object.entries(ELV_CONT).map(([k,x])=>elvRow("c",k,x.nom,x.bref,elvIco(k))).join("")}</div>
+    <div class="card elv-m"><h3>Le même vin, six contenants</h3><p class="cs">Arômes de bois mesurés dans un merlot du Médoc après 9 mois, en µg/L.</p>${ELV_MESURE.map(([n,v,k])=>`<button data-elv-c="${k}"><span>${n}</span><b>${v}</b><i style="width:${Math.round(v/ELV_MESURE[0][1]*100)}%"></i></button>`).join("")}<p class="cs">Plus le fût est grand, moins il y a de bois en contact avec chaque litre. Un seul essai, sur un seul vin.</p>${elvSrc(["medoc"])}</div>`;
+  else if(elvVue==="choix")c=`<p class="art-i">Une fois le contenant choisi, ces réglages changent encore le vin.</p><div class="list">${Object.entries(ELV_CHOIX).map(([k,x])=>elvRow("x",k,x.nom,x.bref)).join("")}</div>`;
+  else if(elvVue==="but")c=`<p class="art-i">Pars de ce que le vigneron veut dans le verre, et regarde comment il y arrive.</p><div class="list">${ELV_BUTS.map(b=>elvRow("b",b.id,b.nom,pl(b.l.length,"moyen"))).join("")}</div>`;
+  else{
+    const p=ELV_PARC[elvCoul];
+    c=`<div class="seg per" role="group" aria-label="Couleur du vin">${Object.entries(ELV_PARC).map(([k,x])=>`<button data-elv-k="${k}" aria-pressed="${elvCoul===k}">${x.nom}</button>`).join("")}</div><p class="art-i">${p.i}</p>
+    <div class="list elv-e">${p.e.map((k,i)=>elvRow("e",k,ELV_ETAPES[k].nom,ELV_ETAPES[k].bref,`<span class="elv-n" style="background:${ELV_COUL[elvCoul]}${elvCoul==="rouge"?";color:#fff":""}">${i+1}</span>`)).join("")}</div>`;
+  }
+  return seg+c+bas;
+}
+function elvOuvre(html){mode="elv";openId=null;openSheet(html);sheet.scrollTop=0}
+function elvEtape(k){
+  const e=ELV_ETAPES[k],P=ELV_PARC[elvCoul].e,s=P[P.indexOf(k)+1]&&P.includes(k)?P[P.indexOf(k)+1]:"";if(!e)return;
+  elvOuvre(head(e.nom)+`<p class="art-i">${e.quoi}</p>
+  ${e.t.length?`<h3 class="sec">${e.liens?"Des durées réelles":"Les techniques et leur but"}</h3>`:""}${e.t.map(([n,q,b,p])=>`<div class="card ter-b elv-t"><h3>${n}</h3>${q?`<p>${q}</p>`:""}<p class="ter-w"><b>${e.liens?"Durée":"But et effet"}</b>${b}</p>${elvPv(p)}</div>`).join("")}
+  ${e.liens?`<div class="list" style="margin-bottom:14px">${elvRow("v","cont","Choisir le contenant","Cuve, barrique, foudre, amphore…")}${elvRow("v","choix","Régler l’élevage","Bois neuf, durée, lies, air")}</div>`:""}
+  ${elvNu(e.nuance)}
+  ${s?`<button class="btn elv-suite" data-elv-e="${s}">Étape suivante : ${ELV_ETAPES[s].nom.replace(/^./,c=>c.toLowerCase())}</button>`:""}
+  ${elvSrc([...e.t.flatMap(t=>t[4]),...e.src])}`);
+}
+function elvCont(k){
+  const x=ELV_CONT[k];if(!x)return;
+  elvOuvre(head(x.nom)+`<div class="pai-s elv-h">${elvIco(k)}<div><b>${x.bref}</b><span>${x.vol}</span></div></div>
+  <div class="cbox elv-f"><p><b>Air</b>${x.air}</p><p><b>Goût de bois</b>${x.bois}</p></div>
+  <h3 class="sec">Effet sur le vin</h3><div class="mbox ok" style="margin:0 0 12px">${x.vin}${elvPv(x.preuve)}</div>
+  <h3 class="sec">Pour quoi faire</h3><div class="cbox" style="margin-bottom:12px"><p>${x.pour}</p></div>${elvNu(x.nuance)}${elvSrc(x.src)}`);
+}
+function elvChoix(k){
+  const x=ELV_CHOIX[k];if(!x)return;
+  elvOuvre(head(x.nom)+`<p class="art-i">${x.bref}.</p><div class="cbox elv-f elv-o" style="margin-bottom:12px">${x.o.map(([n,t])=>`<p><b>${n}</b>${t}</p>`).join("")}${elvPv(x.preuve)}</div>${elvNu(x.nuance)}${elvSrc(x.src)}`);
+}
+function elvBut(id){
+  const b=ELV_BUTS.find(x=>x.id===id),T={e:ELV_ETAPES,c:ELV_CONT,x:ELV_CHOIX};if(!b)return;
+  elvOuvre(head(b.nom)+`<p class="art-i">Les moyens possibles. Touche une ligne pour voir l’effet, la preuve et les réserves.</p><div class="list">${b.l.map(([t,k,p])=>elvRow(t,k,p,T[t][k].nom)).join("")}</div>`);
+}
+function elvInfo(){
+  const ul=a=>`<div class="cbox"><ul class="cul">${a.map(x=>`<li>${x}</li>`).join("")}</ul></div>`;
+  elvOuvre(head("Sources et limites")+`<h3 class="sec">Les niveaux de preuve</h3>${ul(["<b>Modérée</b> : plusieurs essais, ou une synthèse d’études.","<b>Faible</b> : un seul essai, ou un avis de professionnel.","<b>Usage</b> : une règle ou une description tirée d’un texte officiel ou technique.","<b>Contradictoire</b> : les essais ne disent pas la même chose."])}
+  <h3 class="sec">À savoir avant de lire</h3>${ul(ELV_NV)}<h3 class="sec">Sources consultées le 23 décembre 2026</h3><div class="cbox"><ul class="cul">${Object.values(ELV_SRC).map(elvLien).join("")}</ul></div>`);
+}
+for(const z of[$("#degPage"),sheet])z.addEventListener("click",e=>{
+  const b=e.target.closest("[data-elv-v],[data-elv-k],[data-elv-e],[data-elv-c],[data-elv-x],[data-elv-b],[data-elv-i]");if(!b)return;
+  const d=b.dataset;
+  if(d.elvE)elvEtape(d.elvE);else if(d.elvC)elvCont(d.elvC);else if(d.elvX)elvChoix(d.elvX);else if(d.elvB)elvBut(d.elvB);
+  else if(d.elvI==="cepages")cepInfo();else if(d.elvI)elvInfo();
+  else{const s=z===sheet;if(d.elvV)elvVue=d.elvV;else elvCoul=d.elvK;if(s)closeSheet();degView("elevages",!s)}
 });
 
 go(location.hash.slice(1)||"accueil");
