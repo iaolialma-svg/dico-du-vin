@@ -8,7 +8,7 @@ const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9
 const XI='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const LSK="dicoVin.v1";
 
-const st={dom:[],vis:[],cave:{vins:[],sorties:[],lieux:[]},ready:false,q:""};
+const st={dom:[],vis:[],deg:[],cave:{vins:[],sorties:[],lieux:[]},ready:false,q:""};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>{try{return crypto.randomUUID()}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}};
@@ -24,7 +24,7 @@ const banner=m=>{$("#banner").textContent=m||""};
 
 /* ---------- stockage local (remplace claude.use("db") de la v1) ----------
    Tout reste sur l'appareil, dans localStorage sous la clé LSK.
-   Format enregistré : { schema:1, domaines:[...], visites:[...], cave:{vins,sorties,lieux} }
+   Format enregistré : { schema:1, domaines:[...], visites:[...], cave:{vins,sorties,lieux}, degustations:[...] }
    (cave ajoutée le 17 déc. 2026 ; les autres clés déjà présentes sont conservées telles quelles.)
    On sait aussi relire l'ancien format de secours de la v1 : { dom:[...], vis:[...] }. */
 const store={
@@ -32,20 +32,20 @@ const store={
   read(){
     let raw=null;
     try{raw=localStorage.getItem(LSK)}catch(e){return{ok:false,why:"acces"}}
-    if(raw==null)return{ok:true,dom:[],vis:[],cave:{vins:[],sorties:[],lieux:[]}};
+    if(raw==null)return{ok:true,dom:[],vis:[],deg:[],cave:{vins:[],sorties:[],lieux:[]}};
     try{
       const j=JSON.parse(raw);
       const dom=Array.isArray(j.domaines)?j.domaines:Array.isArray(j.dom)?j.dom:[];
       const vis=Array.isArray(j.visites)?j.visites:Array.isArray(j.vis)?j.vis:[];
       const c=j.cave&&typeof j.cave==="object"?j.cave:{},arr=x=>Array.isArray(x)?x:[];
       if(j&&typeof j==="object"&&!Array.isArray(j))this.raw=j;
-      return{ok:true,dom,vis,cave:{vins:arr(c.vins),sorties:arr(c.sorties),lieux:arr(c.lieux)}};
+      return{ok:true,dom,vis,deg:arr(j.degustations),cave:{vins:arr(c.vins),sorties:arr(c.sorties),lieux:arr(c.lieux)}};
     }catch(e){return{ok:false,why:"illisible"}}
   },
   raw:null, // contenu lu au démarrage : ses autres clés sont recopiées à chaque enregistrement
   write(dom,vis,cave){
     if(this.locked)return false;
-    const o={...(this.raw||{}),schema:1,domaines:dom,visites:vis,cave:cave||st.cave};delete o.dom;delete o.vis;
+    const o={...(this.raw||{}),schema:1,domaines:dom,visites:vis,cave:cave||st.cave,degustations:st.deg};delete o.dom;delete o.vis;
     try{localStorage.setItem(LSK,JSON.stringify(o));this.raw=o;return true}catch(e){return false}
   }
 };
@@ -79,11 +79,11 @@ function migrate(dom){
 async function boot(){
   const r=store.read();
   if(r.ok){
-    st.dom=r.dom;st.vis=r.vis;st.cave=r.cave;
+    st.dom=r.dom;st.vis=r.vis;st.cave=r.cave;st.deg=r.deg;
     if(migrate(st.dom))store.write(st.dom,st.vis);
   }
   else{store.locked=true;banner(r.why==="acces"?"Le stockage de cet appareil est inaccessible : rien ne pourra être enregistré.":"Les données enregistrées sont illisibles. Par sécurité, l’appli ne modifiera rien tant que le problème n’est pas réglé.")}
-  st.ready=true;render();
+  st.ready=true;render();dgRafraichir();
   try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
 }
 
@@ -137,7 +137,7 @@ function render(){
 let openId=null,mode=null,lastFocus=null;
 const scrim=$("#scrim"),sheet=$("#sheet");
 function openSheet(html){lastFocus=lastFocus||document.activeElement;sheet.innerHTML='<div class="grab"></div>'+html;scrim.classList.add("on");document.body.style.overflow="hidden";const f=sheet.querySelector("input:not([type=hidden]),select,textarea,.x");f&&setTimeout(()=>f.focus({preventScroll:true}),60)}
-function closeSheet(){scrim.classList.remove("on");document.body.style.overflow="";openId=null;mode=null;lastFocus&&lastFocus.focus&&lastFocus.focus();lastFocus=null}
+function closeSheet(){const saisie=mode==="dgform"||mode==="dgpick";scrim.classList.remove("on");document.body.style.overflow="";openId=null;mode=null;lastFocus&&lastFocus.focus&&lastFocus.focus();lastFocus=null;if(saisie)dgRafraichir()}
 scrim.addEventListener("click",e=>{if(e.target===scrim)closeSheet()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#cfm").classList.contains("on"))cfmClose(false);else if(scrim.classList.contains("on"))closeSheet()}});
 const head=t=>`<div class="sh"><h2 id="shTitle">${t}</h2><button class="x" data-act="close" aria-label="Fermer">${XI}</button></div>`;
@@ -274,7 +274,7 @@ $("#addDom").onclick=()=>domForm(null);
 $("#addVis").onclick=()=>visForm(null,null);
 $("#q").oninput=e=>{st.q=e.target.value;render()};
 $("#copyJson").onclick=async()=>{
-  const data=JSON.stringify({exporte:new Date().toISOString(),domaines:st.dom,visites:st.vis,cave:st.cave},null,2);
+  const data=JSON.stringify({exporte:new Date().toISOString(),domaines:st.dom,visites:st.vis,cave:st.cave,degustations:st.deg},null,2);
   try{await navigator.clipboard.writeText(data);toast("Données copiées : colle-les dans une note ou un mail")}catch(x){toast("Copie refusée par le navigateur")}
 };
 
@@ -938,7 +938,7 @@ $("#cvImport").onclick=()=>importSheet();
    Pour en construire une : lui donner une fonction `rendu` qui retourne le HTML de sa page.
    Tant qu'elle n'en a pas, la rubrique affiche « À compléter ». */
 const DEG=[
-  {id:"notes",nom:"Mes dégustations",desc:"Mes vins dégustés, avec une fiche de dégustation",fond:"--lav",
+  {id:"notes",nom:"Mes dégustations",desc:"Mes vins dégustés, avec une fiche de dégustation",fond:"--lav",rendu:()=>dgListe(),
    ico:'<path d="M9 5h14l5 5v17H9z"/><path d="M23 5v5h5M13 15h10M13 19h10M13 23h6"/>'},
   {id:"exercices",nom:"Exercices de dégustation",desc:"Pour m’entraîner",fond:"--sage",
    ico:'<path d="M5 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM9.5 18v7M6.5 26h6M18 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM22.5 18v7M19.5 26h6"/>'},
@@ -950,14 +950,306 @@ const DEG=[
    ico:'<path d="M10 4h12l-1 9a5 5 0 0 1-10 0zM10.6 10h10.8M16 18v9M11 28h10"/>'}
 ];
 const degIco=d=>`<span class="dgi" style="background:var(${d.fond})"><svg viewBox="0 0 32 32" aria-hidden="true">${d.ico}</svg></span>`;
-function degView(id){
+let degCur="";
+function degView(id,surPlace){
+  degCur=id;
   const d=DEG.find(x=>x.id===id),home=$("#degHome"),page=$("#degPage");
   home.hidden=!!d;page.hidden=!d;
   if(d)page.innerHTML=`<button class="cvback" data-deg="">‹ La dégustation</button><div class="dgh">${degIco(d)}<h2>${d.nom}</h2></div>${d.rendu?d.rendu():`<div class="empty"><p><b>À compléter</b></p><p>${d.desc}.</p></div>`}`;
-  else home.innerHTML=`<div class="list">${DEG.map(x=>`<button class="row dgr" data-deg="${x.id}">${degIco(x)}<span class="nm">${x.nom}<span class="sub">${x.desc}</span>${x.rendu?"":'<span class="badge dgb">À compléter</span>'}</span>${CHEV}</button>`).join("")}</div>`;
-  window.scrollTo(0,0);
+  else home.innerHTML=`<div class="list">${DEG.map(x=>`<button class="row dgr" data-deg="${x.id}">${degIco(x)}<span class="nm">${x.nom}<span class="sub">${x.id==="notes"&&st.deg.length?pl(st.deg.length,"dégustation"):x.desc}</span>${x.rendu?"":'<span class="badge dgb">À compléter</span>'}</span>${CHEV}</button>`).join("")}</div>`;
+  if(!surPlace)window.scrollTo(0,0);
 }
 $("#v-degustation").addEventListener("click",e=>{const b=e.target.closest("[data-deg]");if(b)degView(b.dataset.deg)});
+
+/* ---------- Mes dégustations ----------
+   Fiche validée par l'utilisateur le 23 déc. 2026 (CLAUDE.md, section 5 octies).
+   Les champs propres à un type de vin ne sont affichés que pour ce type, et retirés à l'enregistrement sinon. */
+const DG_TEINTES={
+  rouge:[["violace","Violacé","#6b1f4f"],["rubis","Rubis","#9b1b3a"],["grenat","Grenat","#7d1f26"],["tuile","Tuilé","#a2492f"],["brun","Brun","#6a3b24"]],
+  blanc:[["jaunevert","Jaune-vert","#dfe79a"],["paille","Jaune paille","#efdc82"],["or","Or","#e3b944"],["ambre","Ambré","#cb8a32"],["brunb","Brun","#8f5a2b"]],
+  rose:[["rose","Rose","#f09fb1"],["saumon","Saumon","#f3a184"],["orange","Orangé","#e99a58"]]
+};
+DG_TEINTES.effervescent=[...DG_TEINTES.blanc.slice(0,4),...DG_TEINTES.rose.slice(0,2)];
+const DG_SUCRE={
+  blanc:[["sec","Sec"],["demisec","Demi-sec"],["moelleux","Moelleux"],["liquoreux","Liquoreux"]],
+  rose:[["sec","Sec"],["demisec","Demi-sec"],["moelleux","Moelleux"]],
+  effervescent:[["brutnature","Brut nature"],["extrabrut","Extra-brut"],["brut","Brut"],["extradry","Extra-dry"],["secm","Sec"],["demisecm","Demi-sec"],["doux","Doux"]]
+};
+const DG_ON=[["oui","Oui"],["non","Non"]];
+const DG_LIMP=[["limpide","Limpide"],["trouble","Trouble"]];
+const DG_ETAT=[["net","Net"],["defaut","Défaut"]];
+const DG_BULLES=[["fines","Fines"],["moyennes","Moyennes"],["grossieres","Grossières"]];
+const DG_MOUSSE=[["fine","Fine"],["cremeuse","Crémeuse"],["agressive","Agressive"]];
+const DG_TANTYPE=[["fondus","Fondus"],["souples","Souples"],["fermes","Fermes"],["rugueux","Rugueux"]];
+const DG_DEFAUTS=["Bouchon","Oxydé","Réduit","Acétique","Moisi, terreux","Animal"];
+const DG_QUAL=[["defectueux","Défectueux"],["mediocre","Médiocre"],["correct","Correct"],["bon","Bon"],["tresbon","Très bon"],["exceptionnel","Exceptionnel"]];
+const DG_POT=[["boire","À boire"],["garder","À garder"],["vieux","Trop vieux"]];
+/* Échelles : [champ, nom, mots du plus faible au plus fort] */
+const DG_ECH={
+  robe:["Intensité de la couleur",["Pâle","Moyenne","Profonde"]],
+  nezInt:["Intensité du nez",["Discrète","Légère","Moyenne","Marquée","Très intense"]],
+  acidite:["Acidité",["Faible","Légère","Moyenne","Vive","Très vive"]],
+  tanins:["Tanins",["Faibles","Légers","Moyens","Marqués","Puissants"]],
+  alcool:["Alcool",["Faible","Léger","Moyen","Chaleureux","Brûlant"]],
+  corps:["Corps",["Léger","Plutôt léger","Moyen","Ample","Puissant"]],
+  boucheInt:["Intensité des arômes en bouche",["Discrète","Légère","Moyenne","Marquée","Très intense"]],
+  longueur:["Longueur",["Courte","Assez courte","Moyenne","Longue","Très longue"]]
+};
+/* Familles d'arômes : [nom, types de vin concernés ("" = tous), arômes, couleur sur la roue]. Tout autre arôme s'ajoute à la main. */
+const DG_AROMES=[
+  ["Fruits rouges","rouge rose effervescent",["Fraise","Framboise","Cerise","Groseille"],"#f6cdd6"],
+  ["Fruits noirs","rouge",["Cassis","Mûre","Myrtille","Prune"],"#dccbe8"],
+  ["Agrumes","blanc rose effervescent",["Citron","Pamplemousse","Orange","Zeste"],"#faeeb0"],
+  ["Fruits blancs","blanc effervescent",["Pomme","Poire","Coing"],"#e6efc0"],
+  ["Fruits à noyau","blanc rose effervescent",["Pêche","Abricot","Nectarine"],"#fbdcc0"],
+  ["Fruits exotiques","blanc rose",["Ananas","Mangue","Litchi","Fruit de la passion"],"#fbe3a6"],
+  ["Fleurs","",["Violette","Rose","Acacia","Fleurs blanches"],"#f8dcec"],
+  ["Végétal et herbes","",["Poivron","Herbe coupée","Buis","Menthe","Garrigue"],"#d3e8cf"],
+  ["Épices","",["Poivre","Réglisse","Clou de girofle","Cannelle"],"#f3d2bd"],
+  ["Minéral","blanc rose effervescent",["Pierre à fusil","Craie","Iode"],"#dbe3ec"],
+  ["Levure et lait","blanc rose effervescent",["Brioche","Pain","Beurre","Crème"],"#f7ecd6"],
+  ["Bois","rouge blanc effervescent",["Vanille","Toasté","Fumé","Noix de coco","Café"],"#e6d5c3"],
+  ["Évolution","rouge",["Cuir","Sous-bois","Champignon","Tabac","Pruneau"],"#e3dace"],
+  ["Évolution","blanc effervescent",["Miel","Noix","Fruits secs","Cire","Pétrole"],"#e3dace"]
+];
+const DG_PICTO={
+  vin:'<path d="M13 3h6v7c0 3 3 4 3 8v11H10V18c0-4 3-5 3-8zM10 20h12"/>',
+  oeil:'<path d="M3 16c4-6 8-8.5 13-8.5S25 10 29 16c-4 6-8 8.5-13 8.5S7 22 3 16z"/><circle cx="16" cy="16" r="4.5"/>',
+  nez:'<path d="M18 4c0 7-8 11-8 16 0 2.5 2 4 4.5 3.5 1 3.5 5.5 4 8 1.5M16.5 20.5c1-1.5 3-1.5 4 0"/>',
+  bouche:'<path d="M3 16c4-3 7-7 10-7 1.5 0 2 1 3 1s1.5-1 3-1c3 0 6 4 10 7-4 5-8 8-13 8S7 21 3 16zM3 16c5 1 8 1.5 13 1.5S24 17 29 16"/>',
+  fin:'<path d="M16 4l3.700 7.600 8.300 1.200-6 5.900 1.400 8.300L16 23l-7.400 4 1.400-8.300-6-5.900 8.300-1.200z"/>'
+};
+const dgPicto=k=>`<svg class="dgpic" viewBox="0 0 32 32" aria-hidden="true">${DG_PICTO[k]}</svg>`;
+const DGK="dicoVin.brouillonDegustation"; // dégustation commencée mais pas encore enregistrée
+const dgBrouillon={
+  lire(){try{const d=JSON.parse(localStorage.getItem(DGK));return d&&typeof d==="object"&&!Array.isArray(d)?d:null}catch(e){return null}},
+  ecrire(d){try{localStorage.setItem(DGK,JSON.stringify(d))}catch(e){}},
+  effacer(){try{localStorage.removeItem(DGK)}catch(e){}}
+};
+let dgTri="date",dg=null; // dg : dégustation en cours de saisie
+const degById=id=>st.deg.find(d=>d.id===id);
+const dgTeinte=d=>(DG_TEINTES[d.couleur]||[]).find(t=>t[0]===d.teinte);
+function commitDeg(deg,cave){
+  const avant=st.deg;st.deg=deg;
+  if(!store.write(st.dom,st.vis,cave)){st.deg=avant;throw new Error("save")}
+  if(cave)st.cave=cave;
+  render();
+}
+/* Verre dessiné avec la teinte et l'intensité choisies */
+function dgVerre(d){
+  const t=dgTeinte(d),c=t?t[2]:CCOL[d.couleur]||"var(--line)",o=[.8,.5,.78,1][d.robe||0];
+  const b=d.couleur==="effervescent"?'<g fill="none" stroke="#fff" stroke-width="1.4" opacity=".9"><circle cx="34" cy="50" r="2.4"/><circle cx="44" cy="40" r="2"/><circle cx="52" cy="54" r="2.6"/><circle cx="41" cy="60" r="1.8"/><circle cx="56" cy="42" r="1.8"/></g>':"";
+  return`<svg class="dgv" viewBox="0 0 90 130" aria-hidden="true"><path d="M20 34h50l1 8c1 18-10 30-26 30S18 60 19 42z" fill="${c}" opacity="${o}"/>${b}<path d="M24 6h42l5 36c1 18-10 30-26 30S18 60 19 42z" fill="none" stroke="var(--mute)" stroke-width="2.4" stroke-linejoin="round"/><path d="M45 72v44M27 118h36" stroke="var(--mute)" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+}
+
+/* --- liste --- */
+function dgListe(){
+  const l=[...st.deg].sort(dgTri==="note"?(a,b)=>b.note-a.note||b.date.localeCompare(a.date):(a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt)));
+  const br=dgBrouillon.lire();
+  return`<button class="btn" style="width:100%;margin-bottom:14px" data-dga="new"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Nouvelle dégustation</button>
+  ${br?`<button class="aboire" style="margin:0 0 14px" data-dga="new"><span class="t">Dégustation en cours<span class="sub">${esc(vTitle(br)||"Vin à préciser")} · appuie pour reprendre</span></span>${CHEV}</button>`:""}
+  ${l.length?`${l.length>1?`<div class="seg" role="group" aria-label="Trier mes dégustations" style="margin-bottom:12px"><button data-tri="date" aria-pressed="${dgTri==="date"}">Plus récentes</button><button data-tri="note" aria-pressed="${dgTri==="note"}">Meilleures notes</button></div>`:""}
+  <div class="list">${l.map(d=>`<button class="row" data-dgo="${esc(d.id)}"><span class="cdot ${esc(d.couleur)}"></span><span class="nm">${esc(vTitle(d))}<span class="sub">${esc([...vSub(d),fdate(d.date)].filter(Boolean).join(" · "))}</span></span><span class="dgn"><b>${esc(d.note)}</b>/100</span>${CHEV}</button>`).join("")}</div>`
+  :'<div class="empty"><p>Aucune dégustation pour l’instant.</p></div>'}`;
+}
+$("#degPage").addEventListener("click",e=>{
+  const t=e.target.closest("[data-tri]"),o=e.target.closest("[data-dgo]"),a=e.target.closest("[data-dga]");
+  if(t){dgTri=t.dataset.tri;dgRafraichir()}
+  else if(o)dgDetail(o.dataset.dgo);
+  else if(a)dgNouvelle();
+});
+function dgRafraichir(){if(!$("#degPage").hidden&&degCur)degView(degCur,true);else if(!$("#degHome").hidden)degView("",true)}
+
+/* --- fiche enregistrée --- */
+const dgPoints=(f,v)=>{const[n,m]=DG_ECH[f];return`<div class="dgp"><span>${n}</span><i role="img" aria-label="${v} sur ${m.length}">${m.map((_,i)=>`<u class="${i===v-1?"on":""}"></u>`).join("")}</i><b>${m[v-1]}</b></div>`};
+function dgDetail(id,refresh){
+  const d=degById(id);if(!d){closeSheet();return}
+  openId=id;mode="deg";
+  const kv=(t,x)=>x?`<div><dt>${t}</dt><dd>${x}</dd></div>`:"";
+  const bloc=(t,x,p="")=>x||p?`<h3 class="sec dgh3">${t}</h3>${p?`<div class="cbox dgps">${p}</div>`:""}${x?`<dl class="kv">${x}</dl>`:""}`:"";
+  const pts=(...f)=>f.filter(k=>d[k]).map(k=>dgPoints(k,d[k])).join("");
+  const ar=(d.aromes||[]).map(a=>`<span class="dgc">${esc(a)}</span>`).join("");
+  const T=dgTeinte(d);
+  const html=head(esc(vTitle(d)))+
+  `<div class="dgtop">${dgVerre(d)}<div><p class="dgbig"><b>${esc(d.note)}</b>/100</p>${d.qualite?`<span class="badge b-score">${esc(lab(DG_QUAL,d.qualite))}</span>`:""}<p class="cs" style="margin:8px 0 0">${esc(lab(COUL,d.couleur))} · dégusté le ${esc(fdate(d.date))}</p></div></div>
+  <dl class="kv">${kv("Domaine",esc(d.domaine))}${kv("Millésime",esc(milTxt(d)))}${kv("Région",d.region?`<span class="chip" style="background:${rcol(d.region)}">${esc(d.region)}</span>`:"")}${kv("Cépages",esc(d.cepages))}${kv("Lieu, occasion",esc(d.lieu))}${kv("À l’aveugle",esc(lab(DG_ON,d.aveugle)))}</dl>
+  ${bloc("L’œil"+dgPicto("oeil"),kv("Limpidité",esc(lab(DG_LIMP,d.limpidite)))+kv("Teinte",T?`<span class="dot" style="background:${T[2]};display:inline-block;margin-right:8px"></span>${T[1]}`:"")+kv("Bulles",esc(lab(DG_BULLES,d.bulles))),pts("robe"))}
+  ${bloc("Le nez"+dgPicto("nez"),kv("État",d.etat==="defaut"?"Défaut"+(d.defauts?.length?" : "+esc(d.defauts.join(", ")):""):esc(lab(DG_ETAT,d.etat)))+kv("Arômes",ar&&`<span class="dgcs">${ar}</span>`),pts("nezInt"))}
+  ${bloc("La bouche"+dgPicto("bouche"),kv("Sucre",esc(lab(DG_SUCRE[d.couleur]||[],d.sucre)))+kv("Tanins",esc(lab(DG_TANTYPE,d.tanType)))+kv("Mousse",esc(lab(DG_MOUSSE,d.mousse)))+kv("Arômes",esc(d.boucheTxt)),pts("acidite","tanins","alcool","corps","boucheInt","longueur"))}
+  ${bloc("Conclusion"+dgPicto("fin"),kv("Potentiel",esc(lab(DG_POT,d.potentiel)))+kv("Plat",esc(d.plat))+kv("J’en rachèterais",esc(lab(DG_ON,d.racheter)))+kv("Commentaire",esc(d.commentaire)))}
+  <div class="foot"><button class="btn ghost" data-dgk="edit">Modifier</button><button class="btn danger" data-dgk="del">Supprimer</button></div>`;
+  if(refresh&&scrim.classList.contains("on"))sheet.innerHTML='<div class="grab"></div>'+html;else openSheet(html);
+  sheet.scrollTop=0;
+}
+
+/* --- saisie --- */
+function dgNouvelle(){famOuverte="";dg=dgBrouillon.lire()||{date:today()};dgForm()}
+function dgForm(){
+  mode="dgform";openId=null;
+  const c=dg.couleur,vin=dg.vinId&&vinById(dg.vinId),lie=!!(vin&&vin.couleur&&vin.domaine);
+  const seg=(f,L)=>`<div class="seg">${L.map(([k,t])=>`<button type="button" data-f="${f}" data-v="${k}" aria-pressed="${dg[f]===k}">${t}</button>`).join("")}</div>`;
+  const bl=(t,x)=>`<div class="f" role="group" aria-label="${t}"><span class="lbl">${t}</span>${x}</div>`;
+  const ech=f=>{const[n,m]=DG_ECH[f],v=dg[f]||0;return`<div class="f dge" role="group" aria-label="${n}"><span class="lbl">${n}<em data-mot="${f}">${v?m[v-1]:""}</em></span><div class="dgt" data-ech="${f}">${m.map((w,i)=>`<button type="button" data-e="${f}" data-v="${i+1}" aria-pressed="${v===i+1}" aria-label="${w}"></button>`).join("")}</div><div class="dgx" aria-hidden="true"><span>${m[0]}</span><span>${m[m.length-1]}</span></div></div>`};
+  const txt=(n,t,max,ph="")=>`<label class="f"><span>${t}</span><input name="${n}" maxlength="${max}" value="${esc(dg[n])}" autocomplete="off"${ph?` placeholder="${ph}"`:""}></label>`;
+  const carte=(id,t,x)=>`<section class="card dgs" id="dg-${id}"><h3>${t}${dgPicto(id)}</h3>${x}</section>`;
+  const y=new Date().getFullYear(),years=[];for(let i=y;i>=1950;i--)years.push(String(i));
+  const regs=[...new Set([...REGIONS,...st.dom.map(x=>x.region),...KC().vins.map(x=>x.region),...st.deg.map(x=>x.region),dg.region].filter(Boolean))].sort(coll);
+  const champs=`${bl("Couleur *",seg("couleur",COUL))}
+    ${txt("domaine","Château / Domaine *",120)}${txt("appellation","Appellation",120,"Ex. : Saint-Joseph, Pauillac…")}${txt("cuvee","Cuvée",120)}
+    <div class="two"><label class="f"><span>Millésime</span><select name="millesime"><option value="">Choisir…</option><option value="NM"${dg.millesime==="NM"?" selected":""}>Non millésimé</option>${years.map(x=>`<option${String(dg.millesime)===x?" selected":""}>${x}</option>`).join("")}</select></label>
+    <label class="f"><span>Région</span><select name="region"><option value="">Choisir…</option>${regs.map(x=>`<option${x===dg.region?" selected":""}>${esc(x)}</option>`).join("")}<option value="__autre">Autre région…</option></select></label></div>
+    <label class="f" id="dgAutre" hidden><span>Nom de la région</span><input name="autre" maxlength="60" autocomplete="off"></label>
+    ${txt("cepages","Cépages",200,"Ex. : Syrah, Grenache")}`;
+  const etapes=[["vin","Vin"],["oeil","Œil"],["nez","Nez"],["bouche","Bouche"],["fin","Note"]];
+  const y0=scrim.classList.contains("on")?sheet.scrollTop:0;
+  const html=head(dg.id?"Modifier la dégustation":"Nouvelle dégustation")+`
+  <form id="fDeg" novalidate>
+  <div class="dgnav">${etapes.map(([k,t],i)=>`<button type="button" data-saut="${k}"${i&&!c?" disabled":""}>${t}</button>`).join("")}</div>
+  ${carte("vin","Le vin",(lie?`<div class="otitle"><span class="cdot ${esc(vin.couleur)}"></span><b>${esc(vTitle(dg))}</b>${vSub(dg)[0]?`<br>${esc(vSub(dg)[0])}`:""}<br><span>De ma cave · ${pl(reste(vin),"bouteille")} en stock</span></div><div class="actions" style="margin-top:0"><button type="button" class="btn ghost sm" data-dgk="cave">Changer de vin</button><button type="button" class="btn ghost sm" data-dgk="detacher">Saisir à la main</button></div>`
+    :`${KC().vins.length?'<button type="button" class="btn ghost" style="width:100%;margin-bottom:14px" data-dgk="cave">Choisir un vin de ma cave</button>':""}${champs}`)+
+    `<label class="f"><span>Date de dégustation *</span><input type="date" name="date" max="${today()}" value="${esc(dg.date)}"></label>${txt("lieu","Lieu, occasion",200)}${bl("Dégusté à l’aveugle ?",seg("aveugle",DG_ON))}`)}
+  ${!c?'<div class="empty">Choisis la couleur du vin : la suite de la fiche s’adapte.</div>':
+  carte("oeil","L’œil",`<div class="dgeye"><div id="dgV">${dgVerre(dg)}</div><div class="dgsw" role="group" aria-label="Teinte">${DG_TEINTES[c].map(t=>`<button type="button" data-f="teinte" data-v="${t[0]}" aria-pressed="${dg.teinte===t[0]}"><i style="background:${t[2]}"></i>${t[1]}</button>`).join("")}</div></div>
+    ${ech("robe")}${bl("Limpidité",seg("limpidite",DG_LIMP))}${c==="effervescent"?bl("Bulles",seg("bulles",DG_BULLES)):""}`)+
+  carte("nez","Le nez",`${bl("État",seg("etat",DG_ETAT))}
+    <div id="dgDef"${dg.etat==="defaut"?"":" hidden"}>${bl("Quel défaut ?",`<div class="dgcs">${DG_DEFAUTS.map(a=>`<button type="button" class="dgc" data-m="defauts" data-v="${esc(a)}" aria-pressed="${(dg.defauts||[]).includes(a)}">${esc(a)}</button>`).join("")}</div>`)}</div>
+    ${ech("nezInt")}<div class="f"><span class="lbl">Arômes</span><div class="dgcs" id="dgSel"></div>
+    <p class="cs" style="margin:0">Appuie sur une famille de la roue pour voir ses arômes.</p>
+    <div id="dgRoue"></div><div id="dgFam" aria-live="polite"></div>
+    <div class="addl" style="margin-top:10px"><input id="dgPlus" maxlength="40" placeholder="Autre arôme…" aria-label="Autre arôme" autocomplete="off"><button type="button" class="btn ghost" data-dgk="plus">Ajouter</button></div></div>`)+
+  carte("bouche","La bouche",`${DG_SUCRE[c]?bl("Sucre",seg("sucre",DG_SUCRE[c])):""}${ech("acidite")}${c==="rouge"?ech("tanins")+bl("Nature des tanins",seg("tanType",DG_TANTYPE).replace('"seg"','"seg dg2"')):""}${c==="effervescent"?bl("Mousse",seg("mousse",DG_MOUSSE)):""}${ech("alcool")}${ech("corps")}${ech("boucheInt")}${ech("longueur")}${txt("boucheTxt","Arômes en bouche",300)}`)+
+  carte("fin","Conclusion",`<div class="f" role="group" aria-label="Note sur 100"><span class="lbl">Note sur 100 *</span><div class="dgnote"><button type="button" data-pas="-1" aria-label="Un point de moins">−</button><label><input name="note" inputmode="numeric" maxlength="3" value="${esc(dg.note)}" placeholder="–" aria-label="Note sur 100"><span>/100</span></label><button type="button" data-pas="1" aria-label="Un point de plus">+</button></div><input type="range" id="dgR" min="0" max="100" value="${dg.note??50}" class="${dg.note==null?"vide":""}" aria-label="Note sur 100, curseur"></div>
+    ${bl("Qualité",seg("qualite",DG_QUAL).replace('"seg"','"seg dg3"'))}${bl("Potentiel",seg("potentiel",DG_POT))}${txt("plat","Plat dégusté avec",200)}${bl("J’en rachèterais",seg("racheter",DG_ON))}
+    <label class="f"><span>Commentaire</span><textarea name="commentaire" maxlength="4000">${esc(dg.commentaire)}</textarea></label>
+    ${lie&&!dg.id&&reste(vin)>0?bl("Sortir aussi une bouteille de ma cave ?",seg("sortir",DG_ON)):""}`)}
+  <p class="err" id="fErr" role="alert"></p>
+  <div class="foot"><button type="button" class="btn ghost" data-dgk="annuler">Annuler</button><button class="btn" type="submit"${c?"":" disabled"}>Enregistrer</button></div>
+  </form>`;
+  if(scrim.classList.contains("on"))sheet.innerHTML='<div class="grab"></div>'+html;else openSheet(html);
+  sheet.scrollTop=y0;dgAromes();
+  const f=$("#fDeg"),garder=()=>{if(!dg.id)dgBrouillon.ecrire(dg)};
+  const setNote=n=>{dg.note=n;f.note.value=n??"";const r=$("#dgR");r.value=n??50;r.classList.toggle("vide",n==null);garder()};
+  const curseur=(k,v)=>{
+    dg[k]=v;
+    f.querySelectorAll(`[data-e="${k}"]`).forEach((x,i)=>x.setAttribute("aria-pressed",i+1===v));
+    f.querySelector(`[data-mot="${k}"]`).textContent=v?DG_ECH[k][1][v-1]:"";
+    if(k==="robe")$("#dgV").innerHTML=dgVerre(dg);
+  };
+  // Le repère se pose d'un appui ou se fait glisser le long de la ligne.
+  let piste=null,glisse=false;
+  f.addEventListener("pointerdown",e=>{piste=e.target.closest(".dgt");glisse=false});
+  f.addEventListener("pointermove",e=>{
+    if(!piste||!e.buttons)return;
+    const r=piste.getBoundingClientRect(),k=piste.dataset.ech,n=DG_ECH[k][1].length,v=Math.max(1,Math.min(n,Math.ceil((e.clientX-r.left)/r.width*n)));
+    if(v!==dg[k]&&(glisse||!e.target.closest(`[data-v="${v}"]`))){glisse=true;curseur(k,v);garder()}
+  });
+  for(const t of["pointerup","pointercancel"])f.addEventListener(t,()=>{piste=null});
+  f.addEventListener("click",e=>{
+    const q=e.target.closest("[data-part]");if(q){famOuverte=q.dataset.part;dgAromes();return}
+    const b=e.target.closest("button");if(!b)return;const s=b.dataset;
+    if(s.f){
+      e.stopPropagation();const v=dg[s.f]===s.v&&s.f!=="couleur"?"":s.v;dg[s.f]=v;
+      if(s.f==="couleur"){if(!dgTeinte(dg))dg.teinte="";garder();dgForm();return}
+      f.querySelectorAll(`[data-f="${s.f}"]`).forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===v));
+      if(s.f==="teinte")$("#dgV").innerHTML=dgVerre(dg);
+      if(s.f==="etat")$("#dgDef").hidden=v!=="defaut";
+    }else if(s.e){
+      if(glisse){glisse=false;return}
+      curseur(s.e,dg[s.e]===+s.v?0:+s.v);
+    }else if(s.m){
+      const l=dg[s.m]||[];dg[s.m]=l.includes(s.v)?l.filter(x=>x!==s.v):[...l,s.v];
+      f.querySelectorAll(`[data-m="${s.m}"]`).forEach(x=>x.setAttribute("aria-pressed",dg[s.m].includes(x.dataset.v)));
+      if(s.m==="aromes")dgAromes();
+    }else if(s.pas)setNote(Math.max(0,Math.min(100,(dg.note??50)+ +s.pas)));
+    else if(s.saut){const t=$("#dg-"+s.saut);if(t)sheet.scrollTo({top:sheet.scrollTop+t.getBoundingClientRect().top-sheet.getBoundingClientRect().top-66,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});return}
+    else return;
+    garder();
+  });
+  f.addEventListener("input",e=>{
+    const t=e.target;
+    if(t.id==="dgR")return setNote(+t.value);
+    if(t.name==="note"){const n=t.value.replace(/\D/g,"");t.value=n;if(n===""||+n<=100){dg.note=n===""?null:+n;const r=$("#dgR");r.value=dg.note??50;r.classList.toggle("vide",dg.note==null)}else dg.note=+n;return garder()}
+    if(t.name==="region"){$("#dgAutre").hidden=t.value!=="__autre";dg.region=t.value==="__autre"?"":t.value;return garder()}
+    if(t.name==="autre")dg.region=t.value;else if(t.name)dg[t.name]=t.value;
+    garder();
+  });
+  // Entrée ne doit pas enregistrer une fiche à moitié remplie
+  f.addEventListener("keydown",e=>{const q=e.target.closest("[data-part]");if(q&&(e.key==="Enter"||e.key===" ")){e.preventDefault();famOuverte=q.dataset.part;dgAromes();sheet.querySelector(`[data-part="${famOuverte}"]`).focus();return}
+    if(e.key==="Enter"&&e.target.tagName==="INPUT"){e.preventDefault();if(e.target.id==="dgPlus")dgPlus();else e.target.blur()}});
+  f.onsubmit=e=>{e.preventDefault();dgEnregistrer()};
+}
+/* Roue des arômes : une part par famille, plus foncée quand on y a choisi des arômes. */
+let famOuverte="";
+const dgFamilles=c=>DG_AROMES.filter(a=>!a[1]||a[1].split(" ").includes(c));
+function dgRoue(c,l,ouverte){
+  const F=dgFamilles(c),n=F.length,pt=(r,a)=>[170+r*Math.sin(a),170-r*Math.cos(a)].map(x=>x.toFixed(1)).join(" "),T=2*Math.PI/n;
+  const part=([nom,,L,col],i)=>{
+    const a=(i-.5)*T,b=a+T,k=L.filter(x=>l.includes(x)).length,m=nom.split(" "),mots=m.length>2?[m.slice(0,-1).join(" "),m[m.length-1]]:m,on=nom===ouverte;
+    const[tx,ty]=pt(118,i*T).split(" ").map(Number);
+    const arc=(r0,r1)=>`M${pt(r0,a)}L${pt(r1,a)}A${r1} ${r1} 0 0 1 ${pt(r1,b)}L${pt(r0,b)}A${r0} ${r0} 0 0 0 ${pt(r0,a)}Z`;
+    return`<g role="button" tabindex="0" data-part="${esc(nom)}" aria-pressed="${on}" aria-label="${esc(nom)}${k?`, ${pl(k,"arôme")}`:""}"><path d="${arc(44,164)}" fill="${col}" stroke="var(--card)" stroke-width="3"/>${k?`<path d="${arc(44,64)}" fill="var(--wine)" stroke="var(--card)" stroke-width="3"/>`:""}${on?`<path d="${arc(47,161)}" fill="none" stroke="var(--wine)" stroke-width="3.5" stroke-linejoin="round"/>`:""}<text x="${tx}" y="${ty+4-(mots.length-1)*7}" text-anchor="middle">${mots.map((w,j)=>`<tspan x="${tx}" dy="${j?14:0}">${esc(w)}</tspan>`).join("")}</text></g>`};
+  // la part ouverte est dessinée en dernier pour que son contour reste entier
+  const P=F.map((x,i)=>[x[0]===ouverte,part(x,i)]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join("");
+  return`<svg class="dgroue" viewBox="0 0 340 340" role="group" aria-label="Roue des arômes">${P}<text class="t" x="170" y="172" text-anchor="middle">${l.length}</text><text x="170" y="189" text-anchor="middle">arôme${l.length>1?"s":""}</text></svg>`;
+}
+function dgAromes(){
+  const s=$("#dgSel");if(!s)return;const l=dg.aromes||[],F=dgFamilles(dg.couleur),o=F.find(x=>x[0]===famOuverte);
+  s.innerHTML=l.map(a=>`<button type="button" class="dgc sel" data-m="aromes" data-v="${esc(a)}" aria-label="Retirer ${esc(a)}">${esc(a)} ×</button>`).join("");
+  $("#dgRoue").innerHTML=dgRoue(dg.couleur,l,o&&famOuverte);
+  $("#dgFam").innerHTML=o?`<div class="dgfam" style="background:${o[3]}"><b>${esc(o[0])}</b><div class="dgcs">${o[2].map(a=>`<button type="button" class="dgc" data-m="aromes" data-v="${esc(a)}" aria-pressed="${l.includes(a)}">${esc(a)}</button>`).join("")}</div></div>`:"";
+}
+function dgPlus(){
+  const i=$("#dgPlus"),t=i.value.trim();if(!t)return;
+  const connu=DG_AROMES.flatMap(a=>a[2]).find(a=>coll(a,t)===0)||t;
+  if(!(dg.aromes||[]).some(a=>coll(a,connu)===0))dg.aromes=[...(dg.aromes||[]),connu];
+  i.value="";dgAromes();if(!dg.id)dgBrouillon.ecrire(dg);
+}
+function dgChoisir(){
+  mode="dgpick";const l=[...KC().vins].sort((a,b)=>(reste(b)>0)-(reste(a)>0)||coll(a.region||"~",b.region||"~")||byName(a,b));
+  sheet.innerHTML='<div class="grab"></div>'+head("Choisir un vin de ma cave")+`<input class="search" id="dgq" type="search" placeholder="Rechercher un vin…" autocomplete="off" aria-label="Rechercher un vin" style="margin-bottom:12px"><div class="list" id="dgPick"></div><button class="btn ghost" style="width:100%;margin-top:14px" data-dgk="retour">Retour à la fiche</button>`;
+  const draw=()=>{const q=norm($("#dgq").value.trim()),m=l.filter(v=>!q||norm([v.domaine,v.cuvee,v.appellation,v.region,v.millesime].join(" ")).includes(q));
+    $("#dgPick").innerHTML=m.length?m.map(v=>`<button class="row" data-dgk="prendre" data-id="${esc(v.id)}"><span class="cdot ${esc(v.couleur||"")}"></span><span class="nm">${esc(vTitle(v))}<span class="sub">${esc([...vSub(v),v.region].filter(Boolean).join(" · "))}</span></span>${reste(v)?`<span class="badge b-qte">×${reste(v)}</span>`:'<span class="badge">Sorti</span>'}${CHEV}</button>`).join(""):'<div class="empty" style="border:0">Aucun vin trouvé.</div>'};
+  $("#dgq").oninput=draw;draw();sheet.scrollTop=0;
+}
+function dgEnregistrer(){
+  const bad=(m,sel)=>{$("#fErr").textContent=m;toast(m);const el=sel&&sheet.querySelector(sel);if(el){el.scrollIntoView({block:"center"});if(el.matches("input"))el.focus({preventScroll:true})}};
+  const d={...dg},c=d.couleur;
+  for(const k of["domaine","appellation","cuvee","region","cepages","lieu","boucheTxt","plat","commentaire"])d[k]=String(d[k]||"").trim();
+  if(!c)return bad("Choisis la couleur du vin.",'[data-f="couleur"]');
+  if(!d.domaine)return bad("Indique le château ou le domaine.","[name=domaine]");
+  if(!d.date)return bad("Indique la date de dégustation.","[name=date]");
+  if(d.date>today())return bad("La date de dégustation est dans le futur.","[name=date]");
+  if(!Number.isInteger(d.note)||d.note<0||d.note>100)return bad("Donne une note de 0 à 100.","[name=note]");
+  if(c!=="rouge"){delete d.tanins;delete d.tanType}
+  if(c!=="effervescent"){delete d.bulles;delete d.mousse}
+  if(!(DG_SUCRE[c]||[]).some(s=>s[0]===d.sucre))delete d.sucre;
+  if(d.etat!=="defaut")delete d.defauts;
+  const vin=d.vinId&&vinById(d.vinId),sortir=d.sortir==="oui"&&!d.id&&vin&&reste(vin)>0;delete d.sortir;
+  const now=new Date().toISOString(),neuf=!d.id;
+  Object.assign(d,{id:d.id||uid(),createdAt:d.createdAt||now,updatedAt:now});
+  const cave=sortir?{...KC(),sorties:[...KC().sorties,{id:uid(),vinId:vin.id,date:d.date,qte:1,score:d.note,note:d.commentaire,degustationId:d.id,createdAt:now}]}:undefined;
+  try{commitDeg(neuf?[...st.deg,d]:st.deg.map(x=>x.id===d.id?d:x),cave)}
+  catch(x){return bad("L’enregistrement a échoué. Réessaie.")}
+  if(neuf)dgBrouillon.effacer();dg=null;dgRafraichir();
+  toast(neuf?"Dégustation enregistrée"+(sortir?", bouteille sortie":""):"Dégustation modifiée");dgDetail(d.id,true);
+}
+sheet.addEventListener("click",e=>{
+  const b=e.target.closest("[data-dgk]");if(!b)return;const k=b.dataset.dgk;
+  if(k==="edit"){famOuverte="";dg=JSON.parse(JSON.stringify(degById(openId)));sheet.scrollTop=0;dgForm()}
+  else if(k==="del"){const d=degById(openId);if(d)confirmBox("Supprimer cette dégustation ?",`« ${vTitle(d)} », du ${fdate(d.date)}. Cette action est définitive.`,()=>{try{commitDeg(st.deg.filter(x=>x.id!==d.id));closeSheet();dgRafraichir();toast("Dégustation supprimée")}catch(x){toast("La suppression a échoué")}})}
+  else if(k==="cave")dgChoisir();
+  else if(k==="retour")dgForm();
+  else if(k==="prendre"){const v=vinById(b.dataset.id);if(!v)return;
+    Object.assign(dg,{vinId:v.id,couleur:v.couleur||dg.couleur,domaine:v.domaine||"",appellation:v.appellation||"",cuvee:v.cuvee||"",millesime:v.millesime||"",region:v.region||"",cepages:(v.cepages||[]).map(c=>c.nom).join(", ")});
+    if(!dgTeinte(dg))dg.teinte="";if(!dg.id)dgBrouillon.ecrire(dg);sheet.scrollTop=0;dgForm()}
+  else if(k==="detacher"){dg.vinId="";dg.sortir="";if(!dg.id)dgBrouillon.ecrire(dg);dgForm()}
+  else if(k==="plus")dgPlus();
+  else if(k==="annuler"){
+    if(dg.id){dgDetail(dg.id,true);return}
+    const fin=()=>{dgBrouillon.effacer();dg=null;closeSheet();dgRafraichir()};
+    if(dgBrouillon.lire())confirmBox("Abandonner cette dégustation ?","Ce que tu as saisi sera supprimé. Pour finir plus tard, ferme plutôt la fiche avec la croix.",fin);else fin();
+  }
+});
 
 go(location.hash.slice(1)||"accueil");
 render();
