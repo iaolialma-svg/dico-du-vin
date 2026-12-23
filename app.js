@@ -1031,6 +1031,8 @@ const dgBrouillon={
 };
 let dgTri="date",dg=null; // dg : dégustation en cours de saisie
 const degById=id=>st.deg.find(d=>d.id===id);
+/* Champs absents de la fiche rapide */
+const DG_OBS=["teinte","robe","limpidite","bulles","etat","nezInt","aromes","sucre","acidite","tanins","tanType","mousse","alcool","corps","boucheInt","longueur","boucheTxt","qualite","potentiel","plat","racheter"];
 const dgTeinte=d=>(DG_TEINTES[d.couleur]||[]).find(t=>t[0]===d.teinte);
 function commitDeg(deg,cave){
   const avant=st.deg;st.deg=deg;
@@ -1074,12 +1076,13 @@ function dgDetail(id,refresh){
   const ar=(d.aromes||[]).map(a=>`<span class="dgc">${esc(a)}</span>`).join("");
   const T=dgTeinte(d);
   const html=head(esc(vTitle(d)))+
-  `<div class="dgtop">${dgVerre(d)}<div><p class="dgbig"><b>${esc(d.note)}</b>/100</p>${d.qualite?`<span class="badge b-score">${esc(lab(DG_QUAL,d.qualite))}</span>`:""}<p class="cs" style="margin:8px 0 0">${esc(lab(COUL,d.couleur))} · dégusté le ${esc(fdate(d.date))}</p></div></div>
+  `<div class="dgtop">${dgVerre(d)}<div><p class="dgbig"><b>${esc(d.note)}</b>/100</p>${d.qualite?`<span class="badge b-score">${esc(lab(DG_QUAL,d.qualite))}</span>`:""}<p class="cs" style="margin:8px 0 0">${esc(lab(COUL,d.couleur))} · dégusté le ${esc(fdate(d.date))}${d.rapide?" · fiche rapide":""}</p></div></div>
   <dl class="kv">${kv("Domaine",esc(d.domaine))}${kv("Millésime",esc(milTxt(d)))}${kv("Région",d.region?`<span class="chip" style="background:${rcol(d.region)}">${esc(d.region)}</span>`:"")}${kv("Cépages",esc(d.cepages))}${kv("Lieu, occasion",esc(d.lieu))}${kv("À l’aveugle",esc(lab(DG_ON,d.aveugle)))}</dl>
   ${bloc("L’œil"+dgPicto("oeil"),kv("Limpidité",esc(lab(DG_LIMP,d.limpidite)))+kv("Teinte",T?`<span class="dot" style="background:${T[2]};display:inline-block;margin-right:8px"></span>${T[1]}`:"")+kv("Bulles",esc(lab(DG_BULLES,d.bulles))),pts("robe"))}
   ${bloc("Le nez"+dgPicto("nez"),kv("État",d.etat==="defaut"?"Défaut"+(d.defauts?.length?" : "+esc(d.defauts.join(", ")):""):esc(lab(DG_ETAT,d.etat)))+kv("Arômes",ar&&`<span class="dgcs">${ar}</span>`),pts("nezInt"))}
   ${bloc("La bouche"+dgPicto("bouche"),kv("Sucre",esc(lab(DG_SUCRE[d.couleur]||[],d.sucre)))+kv("Tanins",esc(lab(DG_TANTYPE,d.tanType)))+kv("Mousse",esc(lab(DG_MOUSSE,d.mousse)))+kv("Arômes",esc(d.boucheTxt)),pts("acidite","tanins","alcool","corps","boucheInt","longueur"))}
-  ${bloc("Conclusion"+dgPicto("fin"),kv("Potentiel",esc(lab(DG_POT,d.potentiel)))+kv("Plat",esc(d.plat))+kv("J’en rachèterais",esc(lab(DG_ON,d.racheter)))+kv("Commentaire",esc(d.commentaire)))}
+  ${bloc((d.rapide?"Mon avis":"Conclusion")+dgPicto("fin"),kv("Potentiel",esc(lab(DG_POT,d.potentiel)))+kv("Plat",esc(d.plat))+kv("J’en rachèterais",esc(lab(DG_ON,d.racheter)))+kv("Commentaire",esc(d.commentaire)))}
+  ${d.rapide?'<button class="btn" style="width:100%;margin-bottom:10px" data-dgk="completer">Compléter la fiche</button>':""}
   <div class="foot"><button class="btn ghost" data-dgk="edit">Modifier</button><button class="btn danger" data-dgk="del">Supprimer</button></div>`;
   if(refresh&&scrim.classList.contains("on"))sheet.innerHTML='<div class="grab"></div>'+html;else openSheet(html);
   sheet.scrollTop=0;
@@ -1089,7 +1092,7 @@ function dgDetail(id,refresh){
 function dgNouvelle(){famOuverte="";dg=dgBrouillon.lire()||{date:today()};dgForm()}
 function dgForm(){
   mode="dgform";openId=null;
-  const c=dg.couleur,vin=dg.vinId&&vinById(dg.vinId),lie=!!(vin&&vin.couleur&&vin.domaine);
+  const c=dg.couleur,rapide=dg.rapide===true,vin=dg.vinId&&vinById(dg.vinId),lie=!!(vin&&vin.couleur&&vin.domaine);
   const seg=(f,L)=>`<div class="seg">${L.map(([k,t])=>`<button type="button" data-f="${f}" data-v="${k}" aria-pressed="${dg[f]===k}">${t}</button>`).join("")}</div>`;
   const bl=(t,x)=>`<div class="f" role="group" aria-label="${t}"><span class="lbl">${t}</span>${x}</div>`;
   const ech=f=>{const[n,m]=DG_ECH[f],v=dg[f]||0;return`<div class="f dge" role="group" aria-label="${n}"><span class="lbl">${n}<em data-mot="${f}">${v?m[v-1]:""}</em></span><div class="dgt" data-ech="${f}">${m.map((w,i)=>`<button type="button" data-e="${f}" data-v="${i+1}" aria-pressed="${v===i+1}" aria-label="${w}"></button>`).join("")}</div><div class="dgx" aria-hidden="true"><span>${m[0]}</span><span>${m[m.length-1]}</span></div></div>`};
@@ -1103,15 +1106,19 @@ function dgForm(){
     <label class="f"><span>Région</span><select name="region"><option value="">Choisir…</option>${regs.map(x=>`<option${x===dg.region?" selected":""}>${esc(x)}</option>`).join("")}<option value="__autre">Autre région…</option></select></label></div>
     <label class="f" id="dgAutre" hidden><span>Nom de la région</span><input name="autre" maxlength="60" autocomplete="off"></label>
     ${txt("cepages","Cépages",200,"Ex. : Syrah, Grenache")}`;
+  const champNote=`<div class="f" role="group" aria-label="Note sur 100"><span class="lbl">Note sur 100 *</span><div class="dgnote"><button type="button" data-pas="-1" aria-label="Un point de moins">−</button><label><input name="note" inputmode="numeric" maxlength="3" value="${esc(dg.note)}" placeholder="–" aria-label="Note sur 100"><span>/100</span></label><button type="button" data-pas="1" aria-label="Un point de plus">+</button></div><input type="range" id="dgR" min="0" max="100" value="${dg.note??50}" class="${dg.note==null?"vide":""}" aria-label="Note sur 100, curseur"></div>`,
+    champCom=`<label class="f"><span>Commentaire</span><textarea name="commentaire" maxlength="4000">${esc(dg.commentaire)}</textarea></label>`,
+    champSortir=lie&&!dg.id&&reste(vin)>0?bl("Sortir aussi une bouteille de ma cave ?",seg("sortir",DG_ON)):"";
   const etapes=[["vin","Vin"],["oeil","Œil"],["nez","Nez"],["bouche","Bouche"],["fin","Note"]];
   const y0=scrim.classList.contains("on")?sheet.scrollTop:0;
   const html=head(dg.id?"Modifier la dégustation":"Nouvelle dégustation")+`
   <form id="fDeg" novalidate>
-  <div class="dgnav">${etapes.map(([k,t],i)=>`<button type="button" data-saut="${k}"${i&&!c?" disabled":""}>${t}</button>`).join("")}</div>
+  <div class="dgmode"><div class="seg" role="group" aria-label="Type de fiche"><button type="button" data-rapide="1" aria-pressed="${rapide}">Rapide</button><button type="button" data-rapide="" aria-pressed="${!rapide}">Complète</button></div><p class="cs">${rapide?"Le vin, une note et un commentaire. Tu pourras compléter plus tard.":"Le vin, puis l’œil, le nez, la bouche et la conclusion."}</p></div>
+  ${rapide?"":`<div class="dgnav">${etapes.map(([k,t],i)=>`<button type="button" data-saut="${k}"${i&&!c?" disabled":""}>${t}</button>`).join("")}</div>`}
   ${carte("vin","Le vin",(lie?`<div class="otitle"><span class="cdot ${esc(vin.couleur)}"></span><b>${esc(vTitle(dg))}</b>${vSub(dg)[0]?`<br>${esc(vSub(dg)[0])}`:""}<br><span>De ma cave · ${pl(reste(vin),"bouteille")} en stock</span></div><div class="actions" style="margin-top:0"><button type="button" class="btn ghost sm" data-dgk="cave">Changer de vin</button><button type="button" class="btn ghost sm" data-dgk="detacher">Saisir à la main</button></div>`
     :`${KC().vins.length?'<button type="button" class="btn ghost" style="width:100%;margin-bottom:14px" data-dgk="cave">Choisir un vin de ma cave</button>':""}${champs}`)+
     `<label class="f"><span>Date de dégustation *</span><input type="date" name="date" max="${today()}" value="${esc(dg.date)}"></label>${txt("lieu","Lieu, occasion",200)}${bl("Dégusté à l’aveugle ?",seg("aveugle",DG_ON))}`)}
-  ${!c?'<div class="empty">Choisis la couleur du vin : la suite de la fiche s’adapte.</div>':
+  ${rapide?carte("fin","Mon avis",champNote+champCom+champSortir):!c?'<div class="empty">Choisis la couleur du vin : la suite de la fiche s’adapte.</div>':
   carte("oeil","L’œil",`<div class="dgeye"><div id="dgV">${dgVerre(dg)}</div><div class="dgsw" role="group" aria-label="Teinte">${DG_TEINTES[c].map(t=>`<button type="button" data-f="teinte" data-v="${t[0]}" aria-pressed="${dg.teinte===t[0]}"><i style="background:${t[2]}"></i>${t[1]}</button>`).join("")}</div></div>
     ${ech("robe")}${bl("Limpidité",seg("limpidite",DG_LIMP))}${c==="effervescent"?bl("Bulles",seg("bulles",DG_BULLES)):""}`)+
   carte("nez","Le nez",`${bl("État",seg("etat",DG_ETAT))}
@@ -1121,12 +1128,12 @@ function dgForm(){
     <div id="dgRoue"></div><div id="dgFam" aria-live="polite"></div>
     <div class="addl" style="margin-top:10px"><input id="dgPlus" maxlength="40" placeholder="Autre arôme…" aria-label="Autre arôme" autocomplete="off"><button type="button" class="btn ghost" data-dgk="plus">Ajouter</button></div></div>`)+
   carte("bouche","La bouche",`${DG_SUCRE[c]?bl("Sucre",seg("sucre",DG_SUCRE[c])):""}${ech("acidite")}${c==="rouge"?ech("tanins")+bl("Nature des tanins",seg("tanType",DG_TANTYPE).replace('"seg"','"seg dg2"')):""}${c==="effervescent"?bl("Mousse",seg("mousse",DG_MOUSSE)):""}${ech("alcool")}${ech("corps")}${ech("boucheInt")}${ech("longueur")}${txt("boucheTxt","Arômes en bouche",300)}`)+
-  carte("fin","Conclusion",`<div class="f" role="group" aria-label="Note sur 100"><span class="lbl">Note sur 100 *</span><div class="dgnote"><button type="button" data-pas="-1" aria-label="Un point de moins">−</button><label><input name="note" inputmode="numeric" maxlength="3" value="${esc(dg.note)}" placeholder="–" aria-label="Note sur 100"><span>/100</span></label><button type="button" data-pas="1" aria-label="Un point de plus">+</button></div><input type="range" id="dgR" min="0" max="100" value="${dg.note??50}" class="${dg.note==null?"vide":""}" aria-label="Note sur 100, curseur"></div>
+  carte("fin","Conclusion",`${champNote}
     ${bl("Qualité",seg("qualite",DG_QUAL).replace('"seg"','"seg dg3"'))}${bl("Potentiel",seg("potentiel",DG_POT))}${txt("plat","Plat dégusté avec",200)}${bl("J’en rachèterais",seg("racheter",DG_ON))}
-    <label class="f"><span>Commentaire</span><textarea name="commentaire" maxlength="4000">${esc(dg.commentaire)}</textarea></label>
-    ${lie&&!dg.id&&reste(vin)>0?bl("Sortir aussi une bouteille de ma cave ?",seg("sortir",DG_ON)):""}`)}
+    ${champCom}
+    ${champSortir}`)}
   <p class="err" id="fErr" role="alert"></p>
-  <div class="foot"><button type="button" class="btn ghost" data-dgk="annuler">Annuler</button><button class="btn" type="submit"${c?"":" disabled"}>Enregistrer</button></div>
+  <div class="foot"><button type="button" class="btn ghost" data-dgk="annuler">Annuler</button><button class="btn" type="submit"${c||rapide?"":" disabled"}>Enregistrer</button></div>
   </form>`;
   if(scrim.classList.contains("on"))sheet.innerHTML='<div class="grab"></div>'+html;else openSheet(html);
   sheet.scrollTop=y0;dgAromes();
@@ -1150,6 +1157,7 @@ function dgForm(){
   f.addEventListener("click",e=>{
     const q=e.target.closest("[data-part]");if(q){famOuverte=q.dataset.part;dgAromes();return}
     const b=e.target.closest("button");if(!b)return;const s=b.dataset;
+    if("rapide"in s){e.stopPropagation();dg.rapide=!!s.rapide;garder();dgForm();return}
     if(s.f){
       e.stopPropagation();const v=dg[s.f]===s.v&&s.f!=="couleur"?"":s.v;dg[s.f]=v;
       if(s.f==="couleur"){if(!dgTeinte(dg))dg.teinte="";garder();dgForm();return}
@@ -1227,6 +1235,8 @@ function dgEnregistrer(){
   if(c!=="effervescent"){delete d.bulles;delete d.mousse}
   if(!(DG_SUCRE[c]||[]).some(s=>s[0]===d.sucre))delete d.sucre;
   if(d.etat!=="defaut")delete d.defauts;
+  // Rien de saisi n’est effacé : une fiche qui contient déjà des observations reste une fiche complète.
+  if(!d.rapide||DG_OBS.some(k=>Array.isArray(d[k])?d[k].length:d[k]))delete d.rapide;
   const vin=d.vinId&&vinById(d.vinId),sortir=d.sortir==="oui"&&!d.id&&vin&&reste(vin)>0;delete d.sortir;
   const now=new Date().toISOString(),neuf=!d.id;
   Object.assign(d,{id:d.id||uid(),createdAt:d.createdAt||now,updatedAt:now});
@@ -1238,7 +1248,7 @@ function dgEnregistrer(){
 }
 sheet.addEventListener("click",e=>{
   const b=e.target.closest("[data-dgk]");if(!b)return;const k=b.dataset.dgk;
-  if(k==="edit"){famOuverte="";dg=JSON.parse(JSON.stringify(degById(openId)));sheet.scrollTop=0;dgForm()}
+  if(k==="edit"||k==="completer"){famOuverte="";dg=JSON.parse(JSON.stringify(degById(openId)));if(k==="completer")delete dg.rapide;sheet.scrollTop=0;dgForm()}
   else if(k==="del"){const d=degById(openId);if(d)confirmBox("Supprimer cette dégustation ?",`« ${vTitle(d)} », du ${fdate(d.date)}. Cette action est définitive.`,()=>{try{commitDeg(st.deg.filter(x=>x.id!==d.id));closeSheet();dgRafraichir();toast("Dégustation supprimée")}catch(x){toast("La suppression a échoué")}})}
   else if(k==="cave")dgChoisir();
   else if(k==="retour")dgForm();

@@ -350,3 +350,4 @@ button.dgc{min-height:44px}
 .elv-f p{margin:0;padding:9px 0;border-top:1px solid var(--line)}.elv-f p:first-child{border-top:0;padding-top:0}.elv-f p:last-child{padding-bottom:0}.elv-f p b{display:block;font-size:13px;color:#8f4058}.elv-o p b{font-size:16px;color:var(--ink)}
 .elv-m{margin-top:18px}.elv-m h3{font-size:18px;font-weight:800;margin-bottom:4px}.elv-m button{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;min-height:44px;padding:5px 0;border:0;background:none;text-align:left;align-items:end;font-size:15px}.elv-m button i{grid-column:1/-1;height:10px;border-radius:5px;background:#c98a5e}.elv-m .cs{margin:4px 0 10px}
 .elv-suite{width:100%;margin-bottom:14px;padding:8px 14px}
+.dgmode{margin-bottom:14px}.dgmode .cs{margin:7px 2px 0}
