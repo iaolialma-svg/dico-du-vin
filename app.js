@@ -940,7 +940,7 @@ $("#cvImport").onclick=()=>importSheet();
 const DEG=[
   {id:"notes",nom:"Mes dégustations",desc:"Mes vins dégustés, avec une fiche de dégustation",fond:"--lav",rendu:()=>dgListe(),
    ico:'<path d="M9 5h14l5 5v17H9z"/><path d="M23 5v5h5M13 15h10M13 19h10M13 23h6"/>'},
-  {id:"exercices",nom:"Exercices de dégustation",desc:"Pour m’entraîner",fond:"--sage",
+  {id:"exercices",nom:"Exercices de dégustation",desc:"Pour m’entraîner",fond:"--sage",rendu:()=>exoPage(),sous:()=>exoActif(),
    ico:'<path d="M5 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM9.5 18v7M6.5 26h6M18 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM22.5 18v7M19.5 26h6"/>'},
   {id:"terroirs",nom:"Les terroirs et leur impact",desc:"Ce que le terroir change dans le vin",fond:"--gold",
    ico:'<path d="M4 14c5-6 9-6 13-2s7 3 11-1M4 20c5-4 9-4 13-1s7 2 11-1M4 26c5-3 9-3 13-1s7 1 11-1"/>'},
@@ -953,13 +953,13 @@ const degIco=d=>`<span class="dgi" style="background:var(${d.fond})"><svg viewBo
 let degCur="";
 function degView(id,surPlace){
   degCur=id;
-  const d=DEG.find(x=>x.id===id),home=$("#degHome"),page=$("#degPage");
+  const d=DEG.find(x=>x.id===id),home=$("#degHome"),page=$("#degPage"),s=d&&d.sous&&d.sous();
   home.hidden=!!d;page.hidden=!d;
-  if(d)page.innerHTML=`<button class="cvback" data-deg="">‹ La dégustation</button><div class="dgh">${degIco(d)}<h2>${d.nom}</h2></div>${d.rendu?d.rendu():`<div class="empty"><p><b>À compléter</b></p><p>${d.desc}.</p></div>`}`;
+  if(d)page.innerHTML=`${s?`<button class="cvback" data-exo="">‹ ${d.nom}</button>`:'<button class="cvback" data-deg="">‹ La dégustation</button>'}<div class="dgh">${degIco(s||d)}<h2>${(s||d).nom}</h2></div>${d.rendu?d.rendu():`<div class="empty"><p><b>À compléter</b></p><p>${d.desc}.</p></div>`}`;
   else home.innerHTML=`<div class="list">${DEG.map(x=>`<button class="row dgr" data-deg="${x.id}">${degIco(x)}<span class="nm">${x.nom}<span class="sub">${x.id==="notes"&&st.deg.length?pl(st.deg.length,"dégustation"):x.desc}</span>${x.rendu?"":'<span class="badge dgb">À compléter</span>'}</span>${CHEV}</button>`).join("")}</div>`;
   if(!surPlace)window.scrollTo(0,0);
 }
-$("#v-degustation").addEventListener("click",e=>{const b=e.target.closest("[data-deg]");if(b)degView(b.dataset.deg)});
+$("#v-degustation").addEventListener("click",e=>{const b=e.target.closest("[data-deg]");if(b){exoCur="";degView(b.dataset.deg)}});
 
 /* ---------- Mes dégustations ----------
    Fiche validée par l'utilisateur le 23 déc. 2026 (CLAUDE.md, section 5 octies).
@@ -1296,6 +1296,66 @@ $("#degPage").addEventListener("click",e=>{
   if(a){artPas=a.dataset.art;degView("art")}
   else if(g){const k=g.dataset.artGo;if(k==="defauts")artDefauts();else if(k==="sources")artSources();else{degView("notes");dgNouvelle()}}
 });
+
+/* ---------- Exercices de dégustation ---------- (données : exercices.js)
+   Ajouter un exercice = ajouter une entrée dans EXOS, avec sa fonction `rendu`. */
+const EXOS=[
+  {id:"paires",nom:"Les paires de dégustation",desc:"Comparer deux vins pour isoler une différence",fond:"--sage",rendu:()=>paiPage(),
+   ico:'<path d="M5 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM9.5 18v7M6.5 26h6M18 8h9l-.8 6a3.7 3.7 0 0 1-7.4 0zM22.5 18v7M19.5 26h6"/>'}
+];
+let exoCur="",paiFiltre="tout";
+const exoActif=()=>EXOS.find(x=>x.id===exoCur);
+function exoPage(){
+  const x=exoActif();if(x)return x.rendu();
+  return`<div class="list">${EXOS.map(x=>`<button class="row dgr" data-exo="${x.id}">${degIco(x)}<span class="nm">${x.nom}<span class="sub">${x.desc}</span></span>${CHEV}</button>`).join("")}</div><p class="cs" style="margin:12px 4px 0">D’autres exercices pourront s’ajouter ici.</p>`;
+}
+const paiNom=p=>p.titre.join(" / ");
+const paiPts=p=>`<span class="pai-d" aria-hidden="true">${[p.a,p.b].map(v=>`<i style="background:${dgTeinte({couleur:p.coul,teinte:v.t})[2]}"></i>`).join("")}</span>`;
+const paiLigne=(p,k)=>`<button class="row" data-pai="${p.n}">${k?`<span class="pai-n">${k}</span>`:paiPts(p)}<span class="nm">${paiNom(p)}<span class="sub">${p.sujet} · ${p.detail}</span>${p.cout&&!k?`<span class="badge pai-b ${p.cout==="Chère"?"b-score":"b-eff"}">${p.cout}</span>`:""}</span>${CHEV}</button>`;
+function paiPage(){
+  const L=PAIRES.filter(p=>paiFiltre==="tout"||p.coul===paiFiltre),lien=(k,t,s)=>`<button class="row" data-pai-go="${k}"><span class="nm">${t}<span class="sub">${s}</span></span>${CHEV}</button>`;
+  return`<p class="art-i">Goûte deux vins côte à côte : la comparaison te donne une échelle.</p>
+  <div class="list" style="margin-bottom:18px">${lien("regles","Les 8 règles à suivre","À lire avant la première paire")}${lien("bouteilles","Que faire des bouteilles ouvertes ?","Quatre solutions")}</div>
+  <div class="block"><h2>Les trois à faire en premier</h2><div class="list">${PAIRES.filter(p=>p.debut).sort((a,b)=>a.debut-b.debut).map(p=>paiLigne(p,p.debut)).join("")}</div></div>
+  <div class="block"><h2>Toutes les paires<span class="n">${L.length}</span></h2>
+  <div class="seg" role="group" aria-label="Filtrer les paires" style="margin-bottom:10px">${[["tout","Toutes"],["rouge","Rouges"],["blanc","Blancs"]].map(([k,t])=>`<button data-pai-f="${k}" aria-pressed="${paiFiltre===k}">${t}</button>`).join("")}</div>
+  <div class="list">${L.map(p=>paiLigne(p)).join("")}</div></div>
+  <div class="list">${lien("sources","Sources et limites","Ce qui est vérifié, ce qui ne l’est pas")}</div>`;
+}
+function paiDetail(n,change){
+  const p=PAIRES.find(x=>x.n===n);if(!p)return;mode="pai";openId=null;
+  const verre=(l,v)=>`<div><span class="pai-l">Verre ${l}</span>${dgVerre({couleur:p.coul,teinte:v.t,robe:3})}<b>${v.vin}</b>${v.ou?`<span>${v.ou}</span>`:""}<em>${v.cep}</em></div>`;
+  const nav=(k,t)=>{const q=PAIRES.find(x=>x.n===k);return q?`<button class="btn ghost" data-pai="${k}" aria-label="${t}, ${paiNom(q)}">${t}</button>`:""};
+  const html=head(p.titre.join(" ou "))+`
+  <div class="pai-s"><span>Paire ${p.n} · ce qui change</span><b>${p.sujet}</b>${p.detail}</div>
+  <div class="card pai-v">${verre("A",p.a)}${verre("B",p.b)}</div>
+  <h3 class="sec">À comparer</h3>
+  <div class="card pai-c"><div class="pai-h"><span>Verre A</span><span>Verre B</span></div>${[["Son rôle",p.a.role,p.b.role],...p.cmp].map(([t,a,b])=>`<div><b>${t}</b><p>${a}</p><p>${b}</p></div>`).join("")}</div>
+  ${p.commun?`<p class="pai-m"><b>Dans les deux verres.</b> ${p.commun}</p>`:""}
+  <div class="mbox pai-k"><h3>Le marqueur qui tranche</h3>${p.cle}</div>
+  <div class="mbox no"><h3>L’erreur fréquente</h3>${p.erreur}</div>
+  <div class="mbox ok"><h3>Conseil pratique</h3>${p.conseil}</div>
+  ${p.savoir?`<div class="mbox pai-i"><h3>À savoir</h3>${p.savoir}</div>`:""}
+  <div class="foot">${nav(p.n-1,"‹ Précédente")}${nav(p.n+1,"Suivante ›")}</div>`;
+  if(change)sheet.innerHTML='<div class="grab"></div>'+html;else openSheet(html);sheet.scrollTop=0;
+}
+function paiInfo(k){
+  mode="pai";openId=null;const ul=a=>`<ul class="cul">${a.map(x=>`<li>${x}</li>`).join("")}</ul>`,ol=L=>`<div class="card"><ol class="art-g">${L.map(([t,x])=>`<li><div><b>${t}</b><span>${x}</span></div></li>`).join("")}</ol></div>`;
+  openSheet(k==="regles"?head("Les 8 règles à suivre")+ol(PAI_REGLES):k==="bouteilles"?head("Les bouteilles ouvertes")+ol(PAI_BOUT)
+  :head("Sources et limites")+`<p class="src" style="margin:-6px 2px 12px">Textes condensés de ta fiche Word « Douze paires de dégustation comparative ».</p>
+  <h3 class="sec">Ce qui change par rapport à ta fiche</h3><div class="cbox">${ul(PAI_CORR)}</div>
+  <h3 class="sec">Ce qui n’est pas vérifié</h3><div class="cbox">${ul(PAI_NV)}</div>
+  <h3 class="sec">Sources consultées le 23 décembre 2026</h3><div class="cbox"><ul class="cul">${PAI_SRC.map(([t,x,u])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--wine);font-weight:700">${t}</a><br>${x}</li>`).join("")}</ul></div>`);
+  sheet.scrollTop=0;
+}
+$("#degPage").addEventListener("click",e=>{
+  const x=e.target.closest("[data-exo]"),p=e.target.closest("[data-pai]"),f=e.target.closest("[data-pai-f]"),g=e.target.closest("[data-pai-go]");
+  if(x){exoCur=x.dataset.exo;degView("exercices")}
+  else if(p)paiDetail(+p.dataset.pai);
+  else if(f){paiFiltre=f.dataset.paiF;degView("exercices",true)}
+  else if(g)paiInfo(g.dataset.paiGo);
+});
+sheet.addEventListener("click",e=>{const p=e.target.closest("[data-pai]");if(p)paiDetail(+p.dataset.pai,true)});
 
 go(location.hash.slice(1)||"accueil");
 render();
