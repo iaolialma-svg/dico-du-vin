@@ -1105,7 +1105,7 @@ function dgForm(){
     <div class="two"><label class="f"><span>Millésime</span><select name="millesime"><option value="">Choisir…</option><option value="NM"${dg.millesime==="NM"?" selected":""}>Non millésimé</option>${years.map(x=>`<option${String(dg.millesime)===x?" selected":""}>${x}</option>`).join("")}</select></label>
     <label class="f"><span>Région</span><select name="region"><option value="">Choisir…</option>${regs.map(x=>`<option${x===dg.region?" selected":""}>${esc(x)}</option>`).join("")}<option value="__autre">Autre région…</option></select></label></div>
     <label class="f" id="dgAutre" hidden><span>Nom de la région</span><input name="autre" maxlength="60" autocomplete="off"></label>
-    ${txt("cepages","Cépages",200,"Ex. : Syrah, Grenache")}`;
+    ${txt("cepages","Cépages",200,"Ex. : Syrah, Grenache")}<div class="sugs dgcep" id="dgCep" role="group" aria-label="Cépages proposés" hidden></div>`;
   const champNote=`<div class="f" role="group" aria-label="Note sur 100"><span class="lbl">Note sur 100 *</span><div class="dgnote"><button type="button" data-pas="-1" aria-label="Un point de moins">−</button><label><input name="note" inputmode="numeric" maxlength="3" value="${esc(dg.note)}" placeholder="–" aria-label="Note sur 100"><span>/100</span></label><button type="button" data-pas="1" aria-label="Un point de plus">+</button></div><input type="range" id="dgR" min="0" max="100" value="${dg.note??50}" class="${dg.note==null?"vide":""}" aria-label="Note sur 100, curseur"></div>`,
     champCom=`<label class="f"><span>Commentaire</span><textarea name="commentaire" maxlength="4000">${esc(dg.commentaire)}</textarea></label>`,
     champSortir=lie&&!dg.id&&reste(vin)>0?bl("Sortir aussi une bouteille de ma cave ?",seg("sortir",DG_ON)):"";
@@ -1157,6 +1157,7 @@ function dgForm(){
   f.addEventListener("click",e=>{
     const q=e.target.closest("[data-part]");if(q){famOuverte=q.dataset.part;dgAromes();return}
     const b=e.target.closest("button");if(!b)return;const s=b.dataset;
+    if(s.dgcep){const i=f.elements.cepages,p=i.value.split(",").slice(0,-1).map(x=>x.trim()).filter(Boolean);i.value=dg.cepages=[...p,s.dgcep].join(", ")+", ";garder();dgCepages();return}
     if("rapide"in s){e.stopPropagation();dg.rapide=!!s.rapide;garder();dgForm();return}
     if(s.f){
       e.stopPropagation();const v=dg[s.f]===s.v&&s.f!=="couleur"?"":s.v;dg[s.f]=v;
@@ -1181,13 +1182,29 @@ function dgForm(){
     if(t.id==="dgR")return setNote(+t.value);
     if(t.name==="note"){const n=t.value.replace(/\D/g,"");t.value=n;if(n===""||+n<=100){dg.note=n===""?null:+n;const r=$("#dgR");r.value=dg.note??50;r.classList.toggle("vide",dg.note==null)}else dg.note=+n;return garder()}
     if(t.name==="region"){$("#dgAutre").hidden=t.value!=="__autre";dg.region=t.value==="__autre"?"":t.value;return garder()}
+    if(t.name==="cepages")dgCepages();
     if(t.name==="autre")dg.region=t.value;else if(t.name)dg[t.name]=t.value;
     garder();
   });
+  f.addEventListener("focusin",e=>{if(e.target.name==="cepages")dgCepages()});
+  // Choisir un cépage ne doit pas fermer le clavier.
+  f.addEventListener("mousedown",e=>{if(e.target.closest("#dgCep"))e.preventDefault()});
   // Entrée ne doit pas enregistrer une fiche à moitié remplie
   f.addEventListener("keydown",e=>{const q=e.target.closest("[data-part]");if(q&&(e.key==="Enter"||e.key===" ")){e.preventDefault();famOuverte=q.dataset.part;dgAromes();sheet.querySelector(`[data-part="${famOuverte}"]`).focus();return}
     if(e.key==="Enter"&&e.target.tagName==="INPUT"){e.preventDefault();if(e.target.id==="dgPlus")dgPlus();else e.target.blur()}});
   f.onsubmit=e=>{e.preventDefault();dgEnregistrer()};
+}
+/* Cépages proposés pendant la saisie : ceux de l'onglet Cépages, de la cave et des dégustations passées.
+   Le champ reste un texte libre, séparé par des virgules ; un cépage absent de la liste est gardé tel quel. */
+const cepCourt=n=>n.replace(/\s*\(.*\)/,"");
+function dgCepages(){
+  const z=$("#dgCep"),i=sheet.querySelector("[name=cepages]");if(!z||!i)return;
+  const p=i.value.split(","),q=norm(p.pop().trim()),pris=p.map(x=>x.trim()),c=dg.couleur==="blanc"?"blanc":dg.couleur==="rouge"?"rouge":"";
+  const L=typeof CEPAGES!=="undefined"?CEPAGES.map(x=>({n:cepCourt(x.nom),t:x.nom,c:x.couleur})):[];
+  for(const n of[...KC().vins.flatMap(v=>(v.cepages||[]).map(x=>x.nom||"")),...st.deg.flatMap(d=>String(d.cepages||"").replace(/\s*\([^)]*\)/g,"").split(","))].map(x=>cepCourt(x).trim()))if(n&&!L.some(x=>coll(x.n,n)===0))L.push({n,t:n,c:""});
+  const m=L.filter(x=>!pris.some(y=>coll(cepCourt(y),x.n)===0)&&(q?norm(x.t).includes(q):!c||!x.c||x.c===c)).sort((a,b)=>(q?norm(b.t).startsWith(q)-norm(a.t).startsWith(q):0)||coll(a.n,b.n));
+  z.hidden=false;
+  z.innerHTML=m.length?m.map(x=>`<button type="button" class="sug" data-dgcep="${esc(x.n)}">${esc(x.n)}</button>`).join(""):'<span class="sugl">Pas dans la liste : ton texte sera gardé tel quel.</span>';
 }
 /* Roue des arômes : une part par famille, plus foncée quand on y a choisi des arômes. */
 let famOuverte="";
@@ -1226,6 +1243,7 @@ function dgEnregistrer(){
   const bad=(m,sel)=>{$("#fErr").textContent=m;toast(m);const el=sel&&sheet.querySelector(sel);if(el){el.scrollIntoView({block:"center"});if(el.matches("input"))el.focus({preventScroll:true})}};
   const d={...dg},c=d.couleur;
   for(const k of["domaine","appellation","cuvee","region","cepages","lieu","boucheTxt","plat","commentaire"])d[k]=String(d[k]||"").trim();
+  d.cepages=d.cepages.replace(/[\s,]+$/,"");
   if(!c)return bad("Choisis la couleur du vin.",'[data-f="couleur"]');
   if(!d.domaine)return bad("Indique le château ou le domaine.","[name=domaine]");
   if(!d.date)return bad("Indique la date de dégustation.","[name=date]");

@@ -1,7 +1,7 @@
 /* Service worker : met l'appli en cache pour qu'elle marche hors connexion.
    À CHAQUE MISE EN LIGNE, augmente le numéro de CACHE (dico-v2, dico-v3…),
    sinon l'iPhone continue d'afficher l'ancienne version. */
-const CACHE = "dico-v28";
+const CACHE = "dico-v29";
 const FILES = [
   "./",
   "./index.html",
