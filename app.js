@@ -346,9 +346,9 @@ const mPct=v=>{const p=Math.round((v[0]/v[1]-1)*100);return(p>0?"+":p<0?"−":""
 const mHl=n=>(n>=1000?(n/1000).toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+" Mhl":(n*1000).toLocaleString("fr-FR")+" hl");
 const FIAB={forte:"Fiabilité forte",moyenne:"Fiabilité moyenne",faible:"Fiabilité faible",aucune:"Qualité inconnue"};
 const mNotes=(an,r)=>(MIL_NOTES[r.nom]||[]).filter(x=>x[2][an]!=null).map(([l,c,y])=>({l,c,n:y[an],prec:y[an-1]}));
-const mAgr=an=>["agreste"+(an+1-2000),"agreste"+(an-2000)]; // publications des volumes de l’année et de la précédente
+const mAgr=an=>["agreste"+(an+1-2000),"agreste"+(an-2000)].filter(k=>MIL_SOURCES[k]); // publications des volumes de l’année et de la précédente
 const milAn=()=>typeof MILLESIMES==="undefined"?null:MILLESIMES.find(m=>m.annee===mst.an)||MILLESIMES[0];
-const mSrc=ids=>`<details class="msrc"><summary>Sources (${ids.length})</summary><ul>${ids.map(i=>MIL_SOURCES[i]).filter(Boolean).map(([t,u,k])=>`<li>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t)}<span>${esc(k)}</span></li>`).join("")}</ul></details>`;
+const mSrc=ids=>!ids.length?"":`<details class="msrc"><summary>Sources (${ids.length})</summary><ul>${ids.map(i=>MIL_SOURCES[i]).filter(Boolean).map(([t,u,k])=>`<li>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t)}<span>${esc(k)}</span></li>`).join("")}</ul></details>`;
 /* Pastilles de la liste : une par couleur, avec l’écart si la région a plusieurs notes. */
 function mBadges(an,r){
   const N=mNotes(an,r);
@@ -384,7 +384,7 @@ function milRegion(nom){
   const m=milAn(),r=m.regions.find(x=>x.nom===nom);if(!r)return;
   openId=null;mode="mil";
   const p=(t,v)=>v?`<h3 class="sec">${t}</h3><div class="cbox"><p>${esc(v)}</p></div>`:"";
-  const V=MIL_VOLUMES[r.nom]||{},v=V[m.annee]&&V[m.annee-1]?[V[m.annee],V[m.annee-1]]:null,N=mNotes(m.annee,r),vn=MIL_VOLNOTE[r.nom],bar=n=>`<span class="nb" aria-hidden="true"><i style="width:${n/5*100}%"></i></span>`;
+  const V=MIL_VOLUMES[r.nom]||{},v=V[m.annee]&&V[m.annee-1]?[V[m.annee],V[m.annee-1]]:null,vs=V[m.annee],N=mNotes(m.annee,r),vn=MIL_VOLNOTE[r.nom],bar=n=>`<span class="nb" aria-hidden="true"><i style="width:${n/5*100}%"></i></span>`;
   openSheet(head(`${esc(r.nom)} <span class="man">${m.annee}</span>`)+
   `<p class="chead"><span class="chip fi-${r.fiab}">${FIAB[r.fiab]}</span></p>
   <p class="mess">${esc(r.essentiel)}</p>
@@ -393,10 +393,10 @@ function milRegion(nom){
   ${p("Garde",r.garde)}
   ${r.avis.length?`<h3 class="sec">${r.avis.some(a=>!/marchand/.test(a[0]))?"Ce qu’en disent les critiques":"Ce qu’en dit un marchand"}</h3><div class="list mav">${r.avis.map(([a,n,t,s])=>`<div><p class="h"><a href="${esc(MIL_SOURCES[s][1])}" target="_blank" rel="noopener">${esc(a)}</a><span>${esc(n)}</span></p><p>${esc(t)}</p></div>`).join("")}</div>`:""}
   ${p("Où les sources se contredisent",r.desaccord)}
-  <h3 class="sec">Récolte</h3><div class="cbox">${v?`<p class="big">${mPct(v)} <span>par rapport à ${m.annee-1}</span></p><p class="src" style="margin:0 0 8px">${mHl(v[0])}, contre ${mHl(v[1])}.${vn?" "+esc(vn):""}</p>`:""}<p>${esc(r.recolte)}</p></div>
+  <h3 class="sec">Récolte</h3><div class="cbox">${v?`<p class="big">${mPct(v)} <span>par rapport à ${m.annee-1}</span></p><p class="src" style="margin:0 0 8px">${mHl(v[0])}, contre ${mHl(v[1])}.${vn?" "+esc(vn):""}</p>`:vs?`<p class="big">${mHl(vs)}</p>${vn?`<p class="src" style="margin:0 0 8px">${esc(vn)}</p>`:""}`:""}<p>${esc(r.recolte)}</p></div>
   ${p("À l’achat",r.achat)}
   ${p("Limite de cette fiche",r.limite)}
-  ${mSrc([...r.src,...mAgr(m.annee)])}`);sheet.scrollTop=0;
+  ${mSrc([...r.src,...(vs?mAgr(m.annee):[])])}`);sheet.scrollTop=0;
 }
 function milInfo(){
   const m=milAn();mode="mil";openId=null;
