@@ -248,9 +248,12 @@ button{cursor:pointer}
 .dgfam{border-radius:16px;padding:12px 14px 14px}.dgfam b{display:block;margin-bottom:8px}.dgfam .dgc{background:var(--card)}
 .dgfam .dgc[aria-pressed=true]{background:var(--wine)}
 .dgcs{display:flex;flex-wrap:wrap;gap:7px}
+.dgfam .dgseul{display:flex;justify-content:center;width:100%;margin-bottom:9px;border-style:dashed;border-color:var(--wine)}
+.dgaut{margin:14px 2px 8px}
 .dgc{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;background:var(--bg);font-weight:700;font-size:15px;padding:4px 13px}
 button.dgc{min-height:44px}
 .dgc[aria-pressed=true],.dgc.sel{background:var(--wine);border-color:var(--wine);color:var(--onw)}
+.dgaf[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 0 0 2px var(--wine)}.dgaf b{margin-left:7px;min-width:22px;border-radius:99px;background:var(--wine);color:var(--onw);font-size:13px;line-height:22px;text-align:center}
 #dgSel:not(:empty){margin-bottom:10px}
 .dgnote{display:flex;align-items:center;justify-content:center;gap:16px}
 .dgnote button{width:48px;height:48px;border-radius:50%;border:0;background:var(--wine-soft);font-size:26px;font-weight:700;line-height:1}

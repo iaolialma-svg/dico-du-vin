@@ -1,5 +1,6 @@
 /* Exercice « Entraîner son nez » avec le coffret Le Nez du Vin (Jean Lenoir, 54 arômes), demandé le 23 déc. 2026.
-   Numéros et noms des arômes : liste du coffret, recoupée sur deux sites (bynez.com et napavalleywineacademy.com).
+   Numéros et noms des arômes : liste du coffret, recoupée sur deux sites (bynez.com et napavalleywineacademy.com),
+   puis vérifiée le 27 déc. 2026 sur la photo de la liste de son coffret.
    Les textes du livre et des fiches du coffret sont protégés : ne pas les recopier.
    Les lots, les voisins et le rythme sont un choix de l’appli (NEZ_NV). Sources : NEZ_SRC. Ne pas compléter de mémoire. */
 const NEZ_FAM={fruit:["Fruité","#f6cdd6"],fleur:["Floral","#e8d8f3"],vegetal:["Végétal et boisé","#d3e8cf"],epice:["Épicé","#f3d2bd"],animal:["Animal et beurre","#f7ecd6"],grille:["Grillé","#e0cfbe"]};
@@ -10,7 +11,7 @@ const NEZ=[
 [30,"Poivron vert","vegetal"],[31,"Champignon","vegetal"],[32,"Truffe","vegetal"],[33,"Lie de vin","vegetal"],[34,"Cèdre","vegetal"],[35,"Pin","vegetal"],[36,"Réglisse","epice"],[37,"Bourgeon de cassis","vegetal"],[38,"Foin coupé","vegetal"],[39,"Thym","vegetal"],
 [40,"Vanille","epice"],[41,"Cannelle","epice"],[42,"Clou de girofle","epice"],[43,"Poivre","epice"],[44,"Safran","epice"],
 [45,"Cuir","animal"],[46,"Musc","animal"],[47,"Beurre","animal"],
-[48,"Pain grillé","grille"],[49,"Amande grillée","grille"],[50,"Noisette grillée","grille"],[51,"Caramel","grille"],[52,"Café","grille"],[53,"Chocolat noir","grille"],[54,"Note fumée","grille"]];
+[48,"Pain grillé","grille"],[49,"Amande grillée","grille"],[50,"Noisette grillée","grille"],[51,"Caramel","grille"],[52,"Café","grille"],[53,"Chocolat","grille"],[54,"Note fumée","grille"]];
 /* Lots à mémoriser, du plus facile à séparer au plus proche. Le premier reprend les quatre familles
    de l’entraînement olfactif étudié en médecine : fleuri, fruité, épicé, résineux. */
 const NEZ_LOTS=[[1,28,42,35],[5,40,30,52],[13,43,47,54],[20,31,41,29],[15,27,45,39],[2,23,36,48],[4,25,34,53],[12,38,44,51],[9,22,32,26],[6,18,37,49],[11,17,24,46],[3,8,21,33],[7,14,50],[10,16,19]];
@@ -66,7 +67,6 @@ const NEZ_NV=[
  "Douze étudiants sommeliers suivis dix-huit mois n’ont pas progressé aux tests généraux d’odorat. On apprend surtout les odeurs que l’on travaille.",
  "La composition des lots, les paires d’arômes voisins, les intervalles de révision et la durée des séances sont mes choix. Aucune étude ne les a testés tels quels.",
  "Les études sur la révision espacée portent surtout sur des mots et des cours, pas sur des odeurs.",
- "Les numéros viennent de deux sites qui décrivent le coffret. Vérifie-les avec la liste du tien, une ancienne édition peut différer.",
  "Une perte d’odorat soudaine ou durable ne se règle pas avec un coffret : parles-en à un médecin."];
 const NEZ_SRC=[
  ["Entraînement et transfert","P. Morquecho-Campos et al., Chemical Senses, 2019. Preuve modérée (27 personnes, 16 odeurs).","https://academic.oup.com/chemse/article/44/3/197/5306142"],
