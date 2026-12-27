@@ -999,8 +999,8 @@ const DG_ECH={
   longueur:["Longueur",["Courte","Assez courte","Moyenne","Longue","Très longue"]]
 };
 /* Familles d'arômes : [nom, types de vin concernés ("" = tous), arômes, couleur sur la roue]. Tout autre arôme s'ajoute à la main.
-   Les 54 arômes du coffret Le Nez du Vin y sont tous (demande du 27 déc. 2026, familles inchangées), et chaque type de vin
-   y a accès : les familles hors de sa roue sont proposées sous la roue. Les arômes d'évolution du coffret sont donc dans les deux « Évolution ». */
+   Les 54 arômes du coffret Le Nez du Vin y sont tous (27 déc. 2026), familles inchangées. Seules les familles du type de vin
+   s'affichent, à sa demande : pour les autres, il reste la saisie libre. */
 const DG_AROMES=[
   ["Fruits rouges","rouge rose effervescent",["Fraise","Framboise","Cerise","Groseille"],"#f6cdd6"],
   ["Fruits noirs","rouge",["Cassis","Mûre","Myrtille","Prune"],"#dccbe8"],
@@ -1014,8 +1014,8 @@ const DG_AROMES=[
   ["Minéral","blanc rose effervescent",["Pierre à fusil","Craie","Iode"],"#dbe3ec"],
   ["Levure et lait","blanc rose effervescent",["Brioche","Pain","Beurre","Crème","Lie de vin"],"#f7ecd6"],
   ["Bois","rouge blanc effervescent",["Vanille","Cèdre","Pain grillé","Note fumée","Café","Chocolat","Caramel","Amande grillée","Noisette grillée","Noix de coco"],"#e6d5c3"],
-  ["Évolution","rouge",["Cuir","Musc","Sous-bois","Champignon","Truffe","Tabac","Pruneau","Noix","Miel"],"#e3dace"],
-  ["Évolution","blanc effervescent",["Miel","Noix","Fruits secs","Cire","Pétrole","Champignon","Truffe","Pruneau","Cuir","Musc"],"#e3dace"]
+  ["Évolution","rouge",["Cuir","Musc","Sous-bois","Champignon","Truffe","Tabac","Pruneau"],"#e3dace"],
+  ["Évolution","blanc effervescent",["Miel","Noix","Fruits secs","Cire","Pétrole","Champignon","Truffe"],"#e3dace"]
 ];
 /* Anciens noms de la roue, remplacés par ceux du coffret : repris à l'ouverture d'une fiche pour garder la part allumée. */
 const DG_AR_ANCIENS={"Poivron":"Poivron vert","Fumé":"Note fumée","Toasté":"Pain grillé"};
@@ -1130,7 +1130,7 @@ function dgForm(){
     <div id="dgDef"${dg.etat==="defaut"?"":" hidden"}>${bl("Quel défaut ?",`<div class="dgcs">${DG_DEFAUTS.map(a=>`<button type="button" class="dgc" data-m="defauts" data-v="${esc(a)}" aria-pressed="${(dg.defauts||[]).includes(a)}">${esc(a)}</button>`).join("")}</div>`)}</div>
     ${ech("nezInt")}<div class="f"><span class="lbl">Arômes</span><div class="dgcs" id="dgSel"></div>
     <p class="cs" style="margin:0">Appuie sur une famille de la roue. Tu peux garder la famille seule ou préciser l’arôme.</p>
-    <div id="dgRoue"></div><div id="dgFam" aria-live="polite"></div><div id="dgAut"></div>
+    <div id="dgRoue"></div><div id="dgFam" aria-live="polite"></div>
     <div class="addl" style="margin-top:10px"><input id="dgPlus" maxlength="40" placeholder="Autre arôme…" aria-label="Autre arôme" autocomplete="off"><button type="button" class="btn ghost" data-dgk="plus">Ajouter</button></div></div>`)+
   carte("bouche","La bouche",`${DG_SUCRE[c]?bl("Sucre",seg("sucre",DG_SUCRE[c])):""}${ech("acidite")}${c==="rouge"?ech("tanins")+bl("Nature des tanins",seg("tanType",DG_TANTYPE).replace('"seg"','"seg dg2"')):""}${c==="effervescent"?bl("Mousse",seg("mousse",DG_MOUSSE)):""}${ech("alcool")}${ech("corps")}${ech("boucheInt")}${ech("longueur")}${txt("boucheTxt","Arômes en bouche",300)}`)+
   carte("fin","Conclusion",`${champNote}
@@ -1216,8 +1216,6 @@ function dgCepages(){
 /* Roue des arômes : une part par famille, plus foncée quand on y a choisi des arômes. */
 let famOuverte="";
 const dgFamilles=c=>DG_AROMES.filter(a=>!a[1]||a[1].split(" ").includes(c));
-/* Familles hors de la roue de ce type de vin, une seule fois chacune */
-const dgAutresFam=c=>{const F=dgFamilles(c);return DG_AROMES.filter((a,i)=>!F.some(x=>x[0]===a[0])&&DG_AROMES.findIndex(x=>x[0]===a[0])===i)};
 /* Une famille choisie seule est enregistrée sous son propre nom, parmi les arômes. */
 const dgNbFam=([nom,,L],l)=>l.filter(x=>x===nom||L.includes(x)).length;
 function dgRoue(c,l,ouverte){
@@ -1233,10 +1231,9 @@ function dgRoue(c,l,ouverte){
   return`<svg class="dgroue" viewBox="0 0 340 340" role="group" aria-label="Roue des arômes">${P}<text class="t" x="170" y="172" text-anchor="middle">${l.length}</text><text x="170" y="189" text-anchor="middle">arôme${l.length>1?"s":""}</text></svg>`;
 }
 function dgAromes(){
-  const s=$("#dgSel");if(!s)return;const l=dg.aromes||[],R=dgAutresFam(dg.couleur),o=[...dgFamilles(dg.couleur),...R].find(x=>x[0]===famOuverte);
+  const s=$("#dgSel");if(!s)return;const l=dg.aromes||[],o=dgFamilles(dg.couleur).find(x=>x[0]===famOuverte);
   s.innerHTML=l.map(a=>`<button type="button" class="dgc sel" data-m="aromes" data-v="${esc(a)}" aria-label="Retirer ${esc(a)}">${esc(a)} ×</button>`).join("");
   $("#dgRoue").innerHTML=dgRoue(dg.couleur,l,o&&famOuverte);
-  $("#dgAut").innerHTML=(R.length?`<p class="cs dgaut">Autres familles, hors de la roue de ce type de vin</p><div class="dgcs">${R.map(x=>{const k=dgNbFam(x,l);return`<button type="button" class="dgc dgaf" data-part="${esc(x[0])}" aria-pressed="${x===o}" style="background:${x[3]}">${esc(x[0])}${k?` <b>${k}</b>`:""}</button>`}).join("")}</div>`:"");
   $("#dgFam").innerHTML=o?`<div class="dgfam" style="background:${o[3]}"><b>${esc(o[0])}</b><button type="button" class="dgc dgseul" data-m="aromes" data-v="${esc(o[0])}" aria-pressed="${l.includes(o[0])}">${esc(o[0])}, sans préciser</button><div class="dgcs">${o[2].map(a=>`<button type="button" class="dgc" data-m="aromes" data-v="${esc(a)}" aria-pressed="${l.includes(a)}">${esc(a)}</button>`).join("")}</div></div>`:"";
 }
 function dgPlus(){
