@@ -1439,12 +1439,13 @@ function nzPage(){
   const [k,t,s]=dus.length>=3?["aveugle","Réviser à l’aveugle",`${pl(dus.length,"arôme")} à revoir aujourd’hui.`]
     :lot>=0?["lot",`Mémoriser le lot ${lot+1}`,vus.length?"Rien d’urgent à réviser : tu peux ajouter un lot, si le précédent est bien reconnu.":"Prends ton coffret et installe-toi au calme. Dix minutes suffisent."]
     :["aveugle","Refaire un test",`Tu as vu les 54 arômes. Prochaine révision : ${fdate(proch)}.`];
-  return`<p class="art-i">Sept exercices avec ton coffret Le Nez du Vin, à faire dans l’ordre.</p>
+  return`<p class="art-i">Dix minutes avec ton coffret Le Nez du Vin, deux ou trois fois par semaine. Un ou deux exercices suffisent à chaque séance.</p>
+  <div class="list" style="margin-bottom:14px">${nzLigne("notice","Mode d’emploi","Que faire à chaque séance, et quand")}</div>
   <div class="card nz-a"><h3>Aujourd’hui</h3><p>${s}</p><button class="btn" data-nz="${k}">${t}</button>
   <div class="nz-j" aria-hidden="true"><i style="width:${vus.length/54*100}%"></i><b style="width:${acquis/54*100}%"></b></div>
   <p class="nz-n"><span>${pl(vus.length,"arôme")} sur 54 déjà ${vus.length>1?"mémorisés":"mémorisé"}</span><span>${acquis} bien acquis</span></p></div>
-  <div class="block"><h2>Les exercices</h2><div class="list">${NEZ_EXOS.map(([k,t,s],i)=>nzLigne(k,t,s,i+1)).join("")}</div></div>
-  <div class="list">${nzLigne("liste","Les 54 arômes","Ma progression, arôme par arôme")}${nzLigne("conseils","Rythme et conseils","À lire avant de commencer")}${nzLigne("sources","Sources et limites","Ce qui est prouvé, ce qui ne l’est pas")}</div>`;
+  ${[["La base de chaque séance",0,2],["Pour varier, un seul par séance",2,6],["Quand tu ouvres une bouteille",6,7]].map(([h,a,z])=>`<div class="block"><h2>${h}</h2><div class="list">${NEZ_EXOS.slice(a,z).map(([k,t,s],i)=>nzLigne(k,t,s,a+i+1)).join("")}</div></div>`).join("")}
+  <div class="list">${nzLigne("liste","Les 54 arômes","Ma progression, arôme par arôme")}${nzLigne("conseils","Rythme et conseils","Pour bien sentir et mieux retenir")}${nzLigne("sources","Sources et limites","Ce qui est prouvé, ce qui ne l’est pas")}</div>`;
 }
 const nzPuce=(n,x="")=>`<span class="nz-f" style="background:${NEZ_FAM[nzA(n)[2]][1]}">${n}</span>${x}`;
 const nzEtapes=L=>`<div class="card"><ol class="art-g">${L.map(([t,x])=>`<li><div><b>${t}</b><span>${x}</span></div></li>`).join("")}</ol></div>`;
@@ -1456,6 +1457,15 @@ function nzLotSheet(i){
   ${nzEtapes([["Sens les flacons un par un","Dis le nom à voix haute en sentant."],["Écris un souvenir précis","« Confiture de mamie » marque plus que « sucré »."],["Refais le tour dans un autre ordre","Avant de sentir, essaie d’imaginer l’odeur."]])}
   <div class="foot"><button class="btn" data-nz="appris" data-l="${i}">C’est mémorisé, je me teste</button></div>
   <p class="nz-r"><button class="fchip" data-nz="lots">Choisir un autre lot</button></p>`);
+}
+function nzNotice(){
+  const N=NEZ_NOTICE,ul=a=>`<div class="cbox"><ul class="cul">${a.map(x=>`<li>${x}</li>`).join("")}</ul></div>`;
+  nzOuvre(head("Mode d’emploi")+`<div class="mbox ok"><h3>Non, pas les sept à chaque fois</h3>${N.court}</div>
+  <h3 class="sec">Une séance, pas à pas</h3>${nzEtapes(N.seance)}
+  <h3 class="sec">Quand faire chaque exercice</h3>${nzEtapes(N.quand)}
+  <h3 class="sec">Exemple : tes deux premières semaines</h3><div class="mbox pai-i">${N.semaines.map(([t,L],i)=>`<h3${i?' style="margin-top:12px"':""}>${t}</h3><ul class="cul">${L.map(x=>`<li>${x}</li>`).join("")}</ul>`).join("")}</div>
+  <h3 class="sec">Ce que l’appli retient</h3>${ul(N.suivi)}
+  <p class="src" style="margin:12px 2px">${N.limite}</p>`);
 }
 function nzLots(){
   nzOuvre(head("Choisir un lot")+`<div class="list">${NEZ_LOTS.map((L,i)=>`<button class="row" data-nz="lot" data-l="${i}"><span class="nm">Lot ${i+1}<span class="sub">${L.map(nzNom).join(", ")}</span></span>${L.every(n=>st.nez.f[n])?'<span class="badge b-eff">Vu</span>':""}${CHEV}</button>`).join("")}</div>`);
@@ -1553,6 +1563,7 @@ function nzClic(b){
   else if(k==="duo")nzDebut("duo",b.dataset.p.split("-").map(Number));
   else if(k==="vin")nzOuvre(head("Du flacon au vin")+`<p class="src" style="margin:-6px 2px 12px">Un verre de vin, ton coffret, et les arômes que tu connais déjà.</p>${nzEtapes(NEZ_VIN)}<div class="mbox pai-k"><h3>Pourquoi c’est le plus important</h3>Dans un vin, les odeurs sont mêlées et plus discrètes que dans un flacon. Cet exercice fait le pont entre les deux.</div>`);
   else if(k==="liste")nzListe();
+  else if(k==="notice")nzNotice();
   else if(k==="conseils")nzOuvre(head("Rythme et conseils")+nzEtapes(NEZ_CONSEILS));
   else if(k==="sources"){const ul=a=>`<div class="cbox"><ul class="cul">${a.map(x=>`<li>${x}</li>`).join("")}</ul></div>`;
     nzOuvre(head("Sources et limites")+`<h3 class="sec">La méthode de tes podcasts</h3>${ul(NEZ_AVIS)}<h3 class="sec">Ce qui n’est pas prouvé</h3>${ul(NEZ_NV)}<h3 class="sec">Sources consultées le 23 décembre 2026</h3>${ul(NEZ_SRC.map(([t,x,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--wine);font-weight:700">${t}</a><br>${x}`))}`)}

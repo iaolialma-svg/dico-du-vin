@@ -15,6 +15,32 @@ const NEZ=[
    de l’entraînement olfactif étudié en médecine : fleuri, fruité, épicé, résineux. */
 const NEZ_LOTS=[[1,28,42,35],[5,40,30,52],[13,43,47,54],[20,31,41,29],[15,27,45,39],[2,23,36,48],[4,25,34,53],[12,38,44,51],[9,22,32,26],[6,18,37,49],[11,17,24,46],[3,8,21,33],[7,14,50],[10,16,19]];
 const NEZ_VOISINS=[[1,2],[2,3],[12,13],[15,37],[16,17],[19,20],[9,10],[14,18],[21,49],[49,50],[24,25],[6,28],[31,32],[34,35],[41,42],[40,51],[52,53],[48,54]];
+/* Mode d’emploi, demandé le 27 déc. 2026 : fallait-il tout faire à chaque séance ? Les règles citées ici
+   (trois arômes à revoir, trois réussites espacées, minimum par exercice) viennent de app.js : les garder d’accord. */
+const NEZ_NOTICE={
+ court:"Une séance, c’est dix minutes et un ou deux exercices. Les numéros donnent l’ordre pour les découvrir, sur plusieurs semaines.",
+ seance:[
+  ["Appuie sur le bouton du cadre « Aujourd’hui »","Il propose de réviser si au moins trois arômes sont à revoir. Sinon, il propose un nouveau lot."],
+  ["Fais cet exercice jusqu’au bout","Avec un nouveau lot, tu commences par l’exercice 1 et le 2 s’enchaîne tout seul."],
+  ["Encore envie ? Un seul exercice de plus","Choisis-le parmi les exercices 3 à 6."],
+  ["Arrête-toi là","Le bouton affichera peut-être déjà la suite : garde-la pour une autre séance."]],
+ quand:[
+  ["Mémoriser un lot","Dès le premier jour, puis une fois par semaine environ."],
+  ["Reconnaître à l’aveugle","Presque à chaque séance : c’est la base de tes révisions."],
+  ["Trouver l’intrus","Quand tu reconnais ton premier lot sans hésiter. Il peut remplacer le 2."],
+  ["Nommer sans liste","Quand le 2 devient facile. Il peut le remplacer aussi."],
+  ["Séparer deux voisins","Quand tu confonds deux arômes. Tes confusions s’affichent en tête de l’exercice."],
+  ["Démêler un mélange","Plus tard, quand plusieurs arômes sont « bien acquis ». Commence par deux arômes."],
+  ["Du flacon au vin","À part : quand tu ouvres une bouteille, dès ton premier lot."]],
+ semaines:[
+  ["Semaine 1",["Lundi : lot 1, exercices 1 puis 2.","Mercredi : révision du lot 1, exercice 2.","Vendredi : rien à revoir. Le bouton propose le lot 2, mais fais plutôt l’exercice 3."]],
+  ["Semaine 2",["Lundi : révision du lot 1, avec l’exercice 2 ou 4.","Mercredi : lot 2, exercices 1 puis 2.","Vendredi : révision du lot 2, exercice 2.","Un arôme raté revient dès le lendemain : ton calendrier peut donc différer."]]],
+ suivi:[
+  "Les exercices 2, 3 et 4 fixent la date de ta prochaine révision. Les 5, 6 et 7 ne la changent pas.",
+  "Un arôme est « bien acquis » après trois réussites à des jours différents, quand il était à revoir.",
+  "Tu as sauté une semaine ? Rien n’est perdu : reprends avec le bouton « Aujourd’hui ».",
+  "Passe au lot suivant quand tu reconnais le précédent à l’aveugle. S’il résiste, attends."],
+ limite:"Ce rythme est ma proposition, construite à partir des études citées dans « Sources et limites ». Aucune ne l’a testé tel quel : adapte-le si tu avances plus vite ou plus lentement."};
 const NEZ_CONSEILS=[
  ["Des séances courtes","Dix minutes, deux ou trois fois par semaine. Dix flacons au plus, comme le conseille le fabricant."],
  ["Un lot nouveau par semaine environ","Attends de reconnaître le lot précédent avant d’en ajouter un. À ce rythme, compte plus de trois mois pour les 54."],
